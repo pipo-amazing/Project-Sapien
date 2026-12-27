@@ -76,17 +76,15 @@ class VBN:
             if d<nearest[k]:
                 nearest[k] = d
                 vision[k] = -.5/(1+d/20)
-        for k in range(36):
-            angle = a.heading+k*2*np.pi/36
-            ray = np.array([np.cos(angle),np.sin(angle)])
-            delta = self.obstacles[:,:2]-a.pos
-            projection = delta@ray
-            discriminant = self.obstacles[:,2]**2-np.sum(delta*delta,axis=1)+projection**2
-            valid = (projection>0)&(discriminant>=0)
-            if np.any(valid):
-                d = np.min(projection[valid]-np.sqrt(discriminant[valid]))
-                if d<nearest[k]:
-                    vision[k] = .5/(1+max(0,d)/20)
+        angles = a.heading+np.arange(36)*2*np.pi/36
+        rays = np.column_stack((np.cos(angles),np.sin(angles)))
+        delta = self.obstacles[:,:2]-a.pos
+        projection = rays@delta.T
+        discriminant = self.obstacles[:,2]**2-np.sum(delta*delta,axis=1)+projection**2
+        valid = (projection>0)&(discriminant>=0)
+        distances = np.where(valid,projection-np.sqrt(np.maximum(discriminant,0)),np.inf).min(axis=1)
+        mask = distances<nearest
+        vision[mask] = .5/(1+np.maximum(0,distances[mask])/20)
         heard = min(1.,sum(b.sound[1] for b in self.agents if b is not a and b.sound_phase<.5)+(self.broadcast[1] if self.broadcast_phase<.5 else 0.))
         previous = a.last_heard
         a.last_heard = heard
