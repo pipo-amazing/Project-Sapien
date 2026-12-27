@@ -36,6 +36,24 @@ class Linguist:
             context.append("มีเพื่อนร่วมทีมหรือกระสุนใกล้ ๆ")
         if mean[72]>.4:
             context.append("กำลังเคลื่อนที่")
+        if mean[75]<.05:
+            context.append("กระสุนหมด")
+        elif mean[75]>.85:
+            context.append("กระสุนเพียงพอ")
+        if mean[72]<.15:
+            context.append("หยุดนิ่ง")
+        if mean[73]>.7:
+            context.append("ได้ยินเสียงดัง")
+        if mean[73]<.1:
+            context.append("รอบตัวเงียบ")
+        if mean[73]-mean[74]>.3:
+            context.append("เพิ่งได้ยินเสียง")
+        if np.max(mean[36:72])>.5:
+            context.append("ภัยใกล้ตัว")
+        if mean[0]>.3:
+            context.append("มีบางอย่างอยู่ด้านหน้า")
+        if mean[18]>.3:
+            context.append("มีบางอย่างอยู่ด้านหลัง")
         return "Possible context: "+(", ".join(context) or "ยังไม่ชัดเจน")+f" | n={n}"
 
     def save(self,path="sound_dictionary.json"):
