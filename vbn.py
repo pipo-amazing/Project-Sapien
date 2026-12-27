@@ -125,10 +125,10 @@ class VBN:
         for i,p in enumerate(self.predators):
             d = positions-p
             j = int(np.argmin(np.linalg.norm(d,axis=1)))
-            target = np.clip(p+.2*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
+            target = np.clip(p+.45*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
             if not self.blocked(p,target):
                 self.predators[i] = target
-            if np.linalg.norm(self.predators[i]-positions[j]) < 1.5:
+            if np.linalg.norm(self.predators[i]-positions[j]) < 1.8:
                 dead.add(j)
         self.agents = [a for i,a in enumerate(self.agents) if i not in dead and a.hunger < 100]
         # Proximity-based reproduction baseline; no forced groups.
@@ -138,7 +138,7 @@ class VBN:
                 continue
             for b in self.agents[i+1:]:
                 if not b.cooldown and np.linalg.norm(a.pos-b.pos)<=4 and not self.blocked(a.pos,b.pos):
-                    if len(self.agents)+len(children)>=100:
+                    if len(self.agents)+len(children)>=20:
                         break
                     self.births += 1
                     children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain), generation=max(a.generation,b.generation)+1))
@@ -148,7 +148,7 @@ class VBN:
                     a.hunger += 3
                     b.hunger += 3
                     break
-            if len(self.agents)+len(children)>=100:
+            if len(self.agents)+len(children)>=20:
                 break
         self.agents.extend(children)
 
