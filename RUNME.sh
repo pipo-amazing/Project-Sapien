@@ -8,5 +8,9 @@ fi
 if [ ! -x .venv/bin/python ]; then
     python3 -m venv .venv
 fi
-.venv/bin/python -m pip install numpy
-exec .venv/bin/python vbn.py "$@"
+.venv/bin/python -m pip install numpy matplotlib
+if [ "${1:-}" = '--headless' ]; then
+    shift
+    exec .venv/bin/python vbn.py "$@"
+fi
+exec .venv/bin/python viewer.py "$@"
