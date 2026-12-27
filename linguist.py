@@ -9,8 +9,13 @@ class Linguist:
         self.baseline = np.zeros((2,6))
         self.samples = np.zeros(2)
         self.pending = []
+        self.interval = 10
 
     def observe(self,world):
+        if world.tick % self.interval:
+            return
+        if world.tick == self.interval:
+            self.pending.clear()
         current = {id(a):a for a in world.agents}
         for due,speaker,key,pos,receivers,context in self.pending:
             if due != world.tick:
@@ -36,14 +41,14 @@ class Linguist:
             self.baseline[key[0]] += y
             self.samples[key[0]] += 1
         self.pending = [p for p in self.pending if p[0]>world.tick]
-        for a in world.agents:
+        for a in world.agents[(world.tick//self.interval)%4::4]:
             if a.sound[1]<.1:
                 continue
             key = self.key(a)
             enemy = min((np.linalg.norm(b.pos-a.pos) for b in world.agents if b.team!=a.team),default=100.)
             ammo = min(np.linalg.norm(world.ammo_packs-a.pos,axis=1))
             receivers = [(b,np.linalg.norm(b.pos-a.pos)) for b in world.agents if b is not a and b.team==a.team]
-            self.pending.append((world.tick+5,a,key,a.pos.copy(),receivers,(enemy,ammo,a.ammo)))
+            self.pending.append((world.tick+self.interval,a,key,a.pos.copy(),receivers,(enemy,ammo,a.ammo)))
 
     def key(self,a):
         return (a.team,min(7,int(a.sound[0]*8)),min(3,int(a.sound[1]*4)))
