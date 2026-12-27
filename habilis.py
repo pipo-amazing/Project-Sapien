@@ -2,7 +2,7 @@
 import numpy as np
 
 class Habilis:
-    def __init__(self, inputs=580, hidden=1024, outputs=5, seed=None, fan_in=32):
+    def __init__(self, inputs=75, hidden=1024, outputs=6, seed=None, fan_in=32):
         self.rng = np.random.default_rng(seed)
         self.inputs, self.hidden, self.outputs = inputs, hidden, outputs
         n = hidden + outputs
