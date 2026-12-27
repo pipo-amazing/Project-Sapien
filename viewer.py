@@ -4,6 +4,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from vbn import VBN
+from mpl_toolkits.mplot3d import proj3d
+import sounddevice as sd
 
 def main():
     parser = argparse.ArgumentParser()
@@ -16,6 +18,28 @@ def main():
     paused = [False]
     generation = [1]
     ax = [fig.add_subplot(111)]
+    cursor = [None]
+    tone = [(0., 0.)]
+    phase = [0.]
+    def audio(outdata, frames, time, status):
+        frequency, amplitude = tone[0]
+        hz = 150 + 1850*frequency
+        t = phase[0] + np.arange(frames)*2*np.pi*hz/44100
+        outdata[:,0] = (0.08*amplitude*np.sin(t)).astype(np.float32)
+        phase[0] = (t[-1]+2*np.pi*hz/44100) % (2*np.pi)
+    def move(event):
+        cursor[0] = (event.x, event.y) if event.inaxes is ax[0] else None
+    def leave(event):
+        cursor[0] = None
+        tone[0] = (0.,0.)
+    fig.canvas.mpl_connect('motion_notify_event', move)
+    fig.canvas.mpl_connect('figure_leave_event', leave)
+    stream = None
+    try:
+        stream = sd.OutputStream(samplerate=44100, channels=1, dtype='float32', callback=audio)
+        stream.start()
+    except Exception as exc:
+        print(f'Audio unavailable: {exc}')
     def key(event):
         if event.key in ("2", "3"):
             mode[0] = event.key == "3"
@@ -61,10 +85,27 @@ def main():
                 if b.sound[1]>.1:
                     a.add_patch(plt.Circle((x,y),2+b.sound[1]*5,fill=False,color="purple",alpha=.4))
         a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | Population {len(world.agents)}")
+        tone[0] = (0.,0.)
+        if cursor[0] is not None and world.agents:
+            positions = np.array([b.pos for b in world.agents])
+            if mode[0]:
+                px, py, _ = proj3d.proj_transform(positions[:,0], positions[:,1], np.zeros(len(positions)), a.get_proj())
+                positions = np.column_stack((px,py))
+            pixels = a.transData.transform(positions)
+            distances = np.linalg.norm(pixels-np.asarray(cursor[0]), axis=1)
+            j = int(np.argmin(distances))
+            if distances[j] < 20:
+                b = world.agents[j]
+                tone[0] = b.sound
+                a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}')
         a.legend(loc="upper right")
         fig.suptitle("2: top view | 3: perspective | Space: pause/resume")
     animation = FuncAnimation(fig,draw,interval=50,cache_frame_data=False)
-    plt.show()
+    try:
+        plt.show()
+    finally:
+        if stream is not None:
+            stream.close()
 
 if __name__ == "__main__":
     main()
