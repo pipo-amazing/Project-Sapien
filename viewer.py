@@ -62,7 +62,7 @@ def main():
         nonlocal world
         if not paused[0]:
             for _ in range(max(1,args.steps)):
-                if not world.agents:
+                if world.finished:
                     generation[0] += 1
                     world = VBN(seed=args.seed+generation[0]-1)
                 world.broadcast = ((freq.val-150)/1850, amp.val) if talking[0] else (0.,0.)
@@ -83,21 +83,15 @@ def main():
                     a.scatter(points[:,0],points[:,1],np.zeros(len(points)),c=c,label=label,s=size,depthshade=False)
                 else:
                     a.scatter(points[:,0],points[:,1],c=c,label=label,s=size)
-        for ox,oy,radius in world.obstacles:
-            if mode[0]:
-                theta = np.linspace(0,2*np.pi,65)
-                a.plot(ox+radius*np.cos(theta),oy+radius*np.sin(theta),np.zeros_like(theta),color="gray",linewidth=3)
-            else:
-                a.add_patch(plt.Circle((ox,oy),radius,color="gray",alpha=.8))
-        plot(world.prey,"green","Prey",45)
-        plot(world.predators,"red","Predators",158)
-        plot([b.pos for b in world.agents],[(min(1,b.hunger/100), .35, 1-min(1,b.hunger/100)) for b in world.agents],"Habilis",90)
+        for team,color in enumerate(("royalblue","crimson")):
+            plot([b.pos for b in world.agents if b.team==team],color,f"Team {team+1}",90)
+            plot([b.pos for b in world.arrows if b.team==team],color,f"Arrows {team+1}",8)
         for b in world.agents:
             x,y = b.pos
             if not mode[0]:
-                a.text(x,y+1.5,f'G{b.generation} | {b.hunger:.0f}%',fontsize=6,ha='center')
+                a.text(x,y+1.5,f'G{b.generation}',fontsize=6,ha='center')
             else:
-                a.text(x,y,1.5,f'G{b.generation} | {b.hunger:.0f}%',fontsize=6,ha='center')
+                a.text(x,y,1.5,f'G{b.generation}',fontsize=6,ha='center')
             dx,dy = 2*np.cos(b.heading),2*np.sin(b.heading)
             if mode[0]:
                 a.plot([x,x+dx],[y,y+dy],[0,0],color="navy")
@@ -109,7 +103,7 @@ def main():
                 a.plot([x,x+dx],[y,y+dy],color="navy")
                 if b.sound[1]>.1:
                     a.add_patch(plt.Circle((x,y),2+b.sound[1]*5,fill=False,color="purple",alpha=.4))
-        a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | Population {len(world.agents)} | Births {world.births}")
+        a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | A {sum(b.team==0 for b in world.agents)} | B {sum(b.team==1 for b in world.agents)} | Kills {world.kills} | Births {world.births}")
         tone[0] = (0.,0.)
         if cursor[0] is not None and world.agents:
             positions = np.array([b.pos for b in world.agents])
