@@ -66,7 +66,7 @@ def main():
         elif event.key == " ":
             paused[0] = not paused[0]
     fig.canvas.mpl_connect("key_press_event", key)
-    def draw(_):
+    def draw(frame):
         nonlocal world
         if not paused[0]:
             for _ in range(max(1,args.steps)):
@@ -77,6 +77,8 @@ def main():
                 world.step()
                 linguist.observe(world)
         a = ax[0]
+        if frame % 2 and cursor[0] is None:
+            return
         a.clear()
         a.set_xlim(0,100)
         a.set_ylim(0,100)
@@ -111,7 +113,7 @@ def main():
             dx,dy = 2*np.cos(b.heading),2*np.sin(b.heading)
             if mode[0]:
                 a.plot([x,x+dx],[y,y+dy],[0,0],color="navy")
-                if b.sound[1]>.1:
+                if listening[0] and b.sound[1]>.1:
                     angles = np.linspace(0,2*np.pi,65)
                     radius = 2+b.sound[1]*5
                     a.plot(x+radius*np.cos(angles),y+radius*np.sin(angles),np.zeros_like(angles),color="purple",alpha=.4)
@@ -152,7 +154,7 @@ def main():
                 b = world.agents[j]
                 tone[0] = b.sound
                 a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{linguist.translate(b)}')
-        a.legend(loc="upper right")
+        # Team and ammo colors are fixed; avoid rebuilding legend each frame.
         fig.suptitle("2: top view | 3: perspective | Space: pause/resume")
     animation = FuncAnimation(fig,draw,interval=100,cache_frame_data=False)
     try:
