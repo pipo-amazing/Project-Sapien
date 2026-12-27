@@ -18,12 +18,27 @@ class Agent:
 class VBN:
     def __init__(self, seed=1, population=12):
         self.rng = np.random.default_rng(seed)
-        self.agents = [Agent(self.rng.uniform(0, 100, 2), Habilis(seed=int(self.rng.integers(2**32)))) for _ in range(population)]
-        self.prey = self.rng.uniform(0, 100, (25, 2))
-        self.predators = self.rng.uniform(0, 100, (3, 2))
+        self.obstacles = np.column_stack((self.rng.uniform(8,92,(12,2)), self.rng.uniform(2,5,12)))
+        self.agents = [Agent(self.free_position(), Habilis(seed=int(self.rng.integers(2**32)))) for _ in range(population)]
+        self.prey = np.array([self.free_position() for _ in range(25)])
+        self.predators = np.array([self.free_position() for _ in range(3)])
         self.tick = 0
         self.broadcast = (0., 0.)
         self.births = 0
+
+    def clearance(self, p):
+        return np.min(np.linalg.norm(self.obstacles[:,:2]-p,axis=1)-self.obstacles[:,2])
+
+    def free_position(self):
+        while True:
+            p = self.rng.uniform(1,99,2)
+            if self.clearance(p) > 1:
+                return p
+
+    def blocked(self, start, end):
+        v = end-start
+        t = np.clip((self.obstacles[:,:2]-start)@v/max(v@v,1e-12),0,1)
+        return np.any(np.linalg.norm(self.obstacles[:,:2]-(start+t[:,None]*v),axis=1)<=self.obstacles[:,2])
 
     def sense(self, a):
         image = np.zeros((24, 24))
@@ -38,6 +53,8 @@ class VBN:
                 forward, side = c*x+s*y, -s*x+c*y
                 if 0 <= forward < 24 and -12 <= side < 12:
                     image[int(forward), int(side+12)] = value
+        for ox,oy,radius in self.obstacles:
+            image[(wx-ox)**2+(wy-oy)**2 <= radius**2] = .85
         audible = [(b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)), b.sound[0]) for b in self.agents if b is not a]
         loudness, frequency = max(audible, default=(0.,0.))
         if self.broadcast[1] > 0:
@@ -53,7 +70,10 @@ class VBN:
             next_pos = a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)])
             if np.any(next_pos <= 0) or np.any(next_pos >= 100):
                 a.brain.reward(-1.0)
-                a.pos = self.rng.uniform(1, 99, 2)
+                a.pos = self.free_position()
+            elif self.blocked(a.pos,next_pos):
+                a.brain.reward(-1.5)
+                a.motion = 0.0
             else:
                 a.pos = next_pos
             a.sound = (float(out[3]), float(out[4]))
@@ -68,7 +88,7 @@ class VBN:
             nearest = np.argmin(np.linalg.norm(d, axis=1))
             v = d[nearest]
             next_pos = p + .65*v/max(np.linalg.norm(v), 1e-9)
-            self.prey[i] = self.rng.uniform(1,99,2) if np.any(next_pos <= 0) or np.any(next_pos >= 100) else next_pos
+            self.prey[i] = self.free_position() if np.any(next_pos <= 0) or np.any(next_pos >= 100) else (p if self.blocked(p,next_pos) else next_pos)
             distances = np.linalg.norm(positions-self.prey[i], axis=1)
             if distances.min() < 1.2:
                 a = self.agents[int(distances.argmin())]
@@ -78,7 +98,7 @@ class VBN:
                         relief = min(b.hunger,35)
                         b.hunger = max(0,b.hunger-35)
                         b.brain.reward(relief/35)
-                self.prey[i] = self.rng.uniform(0, 100, 2)
+                self.prey[i] = self.free_position()
         # Continuous proximity feedback, before lethal encounters.
         for a in self.agents:
             d_prey = np.min(np.linalg.norm(self.prey-a.pos, axis=1))
@@ -95,6 +115,7 @@ class VBN:
             reward = 0.3*np.exp(-d_prey/10) - np.exp(-d_predator/10) - fear
             wall = min(*a.pos, *(100-a.pos))
             reward -= .5*np.exp(-wall/4)
+            reward -= .6*np.exp(-max(0,self.clearance(a.pos))/2)
             reward -= .1*a.hunger/100
             # Social reinforcement: isolation is costly, company is rewarding.
             neighbors = sum(b is not a and np.linalg.norm(b.pos-a.pos) <= 12 for b in self.agents)
@@ -104,7 +125,9 @@ class VBN:
         for i,p in enumerate(self.predators):
             d = positions-p
             j = int(np.argmin(np.linalg.norm(d,axis=1)))
-            self.predators[i] = np.clip(p+.2*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
+            target = np.clip(p+.2*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
+            if not self.blocked(p,target):
+                self.predators[i] = target
             if np.linalg.norm(self.predators[i]-positions[j]) < 1:
                 dead.add(j)
         self.agents = [a for i,a in enumerate(self.agents) if i not in dead and a.hunger < 100]
@@ -114,7 +137,7 @@ class VBN:
             if a.age < 100 or a.cooldown or a.hunger > 85:
                 continue
             for b in self.agents[i+1:]:
-                if b.age >= 100 and not b.cooldown and b.hunger <= 85 and np.linalg.norm(a.pos-b.pos)<1.2:
+                if b.age >= 100 and not b.cooldown and b.hunger <= 85 and np.linalg.norm(a.pos-b.pos)<1.2 and not self.blocked(a.pos,b.pos):
                     if len(self.agents)+len(children)>=100:
                         break
                     self.births += 1
