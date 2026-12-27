@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.widgets import Slider, Button
 from vbn import VBN
+from linguist import Linguist
 from mpl_toolkits.mplot3d import proj3d
 import sounddevice as sd
 
@@ -16,6 +17,13 @@ def main():
     world = VBN(seed=args.seed)
     fig = plt.figure(figsize=(10, 8))
     fig.subplots_adjust(bottom=.24)
+    linguist = Linguist()
+    listening = [True]
+    listen = Button(fig.add_axes([.02,.07,.15,.08]), 'Listen ON')
+    def toggle_listen(_):
+        listening[0] = not listening[0]
+        listen.label.set_text('Listen ON' if listening[0] else 'Listen OFF')
+    listen.on_clicked(toggle_listen)
     talking = [False]
     freq = Slider(fig.add_axes([.2,.12,.55,.03]), 'Talk Hz', 150, 2000, valinit=500)
     amp = Slider(fig.add_axes([.2,.07,.55,.03]), 'Amplitude', 0, 1, valinit=.5)
@@ -67,6 +75,7 @@ def main():
                     world = VBN(seed=args.seed+generation[0]-1)
                 world.broadcast = ((freq.val-150)/1850, amp.val) if talking[0] else (0.,0.)
                 world.step()
+                linguist.observe(world)
         a = ax[0]
         a.clear()
         a.set_xlim(0,100)
@@ -112,7 +121,7 @@ def main():
                     a.add_patch(plt.Circle((x,y),2+b.sound[1]*5,fill=False,color="purple",alpha=.4))
         a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | A {sum(b.team==0 for b in world.agents)} | B {sum(b.team==1 for b in world.agents)} | Kills {world.kills} | Births {world.births}")
         tone[0] = (0.,0.)
-        if cursor[0] is not None and world.agents:
+        if listening[0] and cursor[0] is not None and world.agents:
             positions = np.array([b.pos for b in world.agents])
             if mode[0]:
                 px, py, _ = proj3d.proj_transform(positions[:,0], positions[:,1], np.zeros(len(positions)), a.get_proj())
@@ -142,7 +151,7 @@ def main():
                 j = min(inside)[1]
                 b = world.agents[j]
                 tone[0] = b.sound
-                a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}')
+                a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{linguist.translate(b)}')
         a.legend(loc="upper right")
         fig.suptitle("2: top view | 3: perspective | Space: pause/resume")
     animation = FuncAnimation(fig,draw,interval=50,cache_frame_data=False)
