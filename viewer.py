@@ -2,6 +2,7 @@
 import argparse
 import numpy as np
 import matplotlib.pyplot as plt
+import unicodedata
 from matplotlib import font_manager
 
 def configure_fonts():
@@ -10,7 +11,7 @@ def configure_fonts():
             path = font_manager.findfont(family, fallback_to_default=False)
             from matplotlib.ft2font import FT2Font
             if FT2Font(path).get_char_index(ord('ก')):
-                plt.rcParams['font.family'] = ['DejaVu Sans', family]
+                plt.rcParams['font.family'] = [family, 'DejaVu Sans']
                 return
         except (ValueError, OSError, RuntimeError):
             continue
@@ -24,6 +25,8 @@ import sounddevice as sd
 
 def main():
     configure_fonts()
+    # Matplotlib does not reliably shape Thai combining marks. Render the
+    # dictionary label through the OS text shaper when Pillow RAQM is available.
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--steps", type=int, default=1)
