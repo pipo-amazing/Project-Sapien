@@ -60,6 +60,12 @@ class VBN:
                 a.hunger = max(0, a.hunger-35)
                 a.brain.reward(1)
                 self.prey[i] = self.rng.uniform(0, 100, 2)
+        # Continuous proximity feedback, before lethal encounters.
+        for a in self.agents:
+            d_prey = np.min(np.linalg.norm(self.prey-a.pos, axis=1))
+            d_predator = np.min(np.linalg.norm(self.predators-a.pos, axis=1))
+            reward = 0.3*np.exp(-d_prey/10) - np.exp(-d_predator/10)
+            a.brain.reward(float(reward))
         dead = set()
         for i,p in enumerate(self.predators):
             d = positions-p
