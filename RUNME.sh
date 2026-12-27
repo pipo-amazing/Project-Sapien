@@ -8,7 +8,7 @@ fi
 if [ ! -x .venv/bin/python ]; then
     python3 -m venv .venv
 fi
-.venv/bin/python -m pip install numpy matplotlib sounddevice
+.venv/bin/python -m pip install numpy matplotlib sounddevice pillow
 if [ "${1:-}" = '--headless' ]; then
     shift
     exec .venv/bin/python vbn.py "$@"
