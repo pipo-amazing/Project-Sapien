@@ -26,6 +26,7 @@ class Arrow:
 class VBN:
     def __init__(self, seed=1, population=20):
         self.rng = np.random.default_rng(seed)
+        self.obstacles = np.column_stack((self.rng.uniform([38,8],[62,92],(8,2)),self.rng.uniform(2,4,8)))
         self.agents = []
         for i in range(min(20,population)):
             team = i % 2
@@ -36,6 +37,11 @@ class VBN:
         self.kills = [0,0]
         self.broadcast = (0.,0.)
         self.broadcast_phase = 0.
+
+    def obstacle_hit(self,start,end):
+        v = end-start
+        t = np.clip((self.obstacles[:,:2]-start)@v/max(v@v,1e-12),0,1)
+        return np.any(np.linalg.norm(self.obstacles[:,:2]-(start+t[:,None]*v),axis=1)<=self.obstacles[:,2])
 
     def sense(self,a):
         vision = np.zeros(36)
@@ -53,8 +59,19 @@ class VBN:
                 nearest[k] = d
                 vision[k] = strength if b.team != a.team else -strength
             error = (angle+np.pi-b.heading+np.pi)%(2*np.pi)-np.pi
-            if b.team != a.team and abs(error) <= np.pi/36:
+            if b.team != a.team and abs(error) <= np.pi/36 and not self.obstacle_hit(a.pos,b.pos):
                 targeted[k] = max(targeted[k],strength)
+        for k in range(36):
+            angle = a.heading+k*2*np.pi/36
+            ray = np.array([np.cos(angle),np.sin(angle)])
+            delta = self.obstacles[:,:2]-a.pos
+            projection = delta@ray
+            discriminant = self.obstacles[:,2]**2-np.sum(delta*delta,axis=1)+projection**2
+            valid = (projection>0)&(discriminant>=0)
+            if np.any(valid):
+                d = np.min(projection[valid]-np.sqrt(discriminant[valid]))
+                if d<nearest[k]:
+                    vision[k] = .5/(1+max(0,d)/20)
         heard = min(1.,sum(b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)) for b in self.agents if b is not a and b.sound_phase<.5)+(self.broadcast[1] if self.broadcast_phase<.5 else 0.))
         previous = a.last_heard
         a.last_heard = heard
@@ -70,7 +87,12 @@ class VBN:
             a.heading += .5*(out[1]-out[2])
             direction = np.array([np.cos(a.heading),np.sin(a.heading)])
             a.motion = float(out[0])
-            a.pos = np.clip(a.pos+a.motion*direction,0,100)
+            target = np.clip(a.pos+a.motion*direction,0,100)
+            if self.obstacle_hit(a.pos,target):
+                a.motion = 0.
+                a.brain.reward(-.5)
+            else:
+                a.pos = target
             a.sound = (float(out[3]),float(out[4]))
             a.cooldown = max(0,a.cooldown-1)
             if out[5]>.5:
@@ -79,6 +101,8 @@ class VBN:
         remaining = []
         for arrow in self.arrows:
             end = arrow.pos+arrow.velocity
+            if self.obstacle_hit(arrow.pos,end):
+                continue
             hits = []
             for i,a in enumerate(self.agents):
                 if i in dead or a.team == arrow.team:
@@ -107,7 +131,7 @@ class VBN:
             if a.cooldown or counts[a.team]>=10:
                 continue
             for b in self.agents[i+1:]:
-                if b.team==a.team and not b.cooldown and np.linalg.norm(a.pos-b.pos)<=4:
+                if b.team==a.team and not b.cooldown and np.linalg.norm(a.pos-b.pos)<=4 and not self.obstacle_hit(a.pos,b.pos):
                     a.cooldown = b.cooldown = 50
                     a.brain.reward(5.)
                     b.brain.reward(5.)
