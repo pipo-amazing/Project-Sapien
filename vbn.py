@@ -99,6 +99,7 @@ class VBN:
             a.sound_phase = (a.sound_phase+.02+.23*a.sound[0])%1
         actions = [a.brain.step(self.sense(a)) for a in self.agents]
         for a,out in zip(self.agents,actions):
+            old_ammo_distance = np.min(np.linalg.norm(self.ammo_packs-a.pos,axis=1))
             a.heading += .5*(out[1]-out[2])
             direction = np.array([np.cos(a.heading),np.sin(a.heading)])
             a.motion = float(out[0])
@@ -108,6 +109,9 @@ class VBN:
                 a.brain.reward(-.5)
             else:
                 a.pos = target
+            new_ammo_distance = np.min(np.linalg.norm(self.ammo_packs-a.pos,axis=1))
+            ammo_need = 1.0-a.ammo/10.0
+            a.brain.reward(float(8.0*ammo_need*(old_ammo_distance-new_ammo_distance)))
             a.sound = (float(out[3]),float(out[4]))
             a.cooldown = max(0,a.cooldown-1)
             if out[5]>.5 and a.ammo>0:
@@ -117,8 +121,9 @@ class VBN:
             candidates = [a for a in self.agents if a.ammo<10 and np.linalg.norm(a.pos-p)<=1.5]
             if candidates:
                 a = min(candidates,key=lambda a:np.linalg.norm(a.pos-p))
+                need = 1.0-a.ammo/10.0
                 a.ammo = min(10,a.ammo+5)
-                a.brain.reward(2.)
+                a.brain.reward(8.0*need)
                 self.ammo_packs[i] = self.free_ammo_position()
         dead = set()
         reinforcements = []
