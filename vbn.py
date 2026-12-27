@@ -142,7 +142,7 @@ class VBN:
                         break
                     self.births += 1
                     children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain), generation=max(a.generation,b.generation)+1))
-                    a.cooldown = b.cooldown = 10
+                    a.cooldown = b.cooldown = 50
                     a.brain.reward(5.0)
                     b.brain.reward(5.0)
                     a.hunger += 3
