@@ -12,7 +12,7 @@ class Linguist:
 
     def translate(self,a,tick):
         if not hasattr(a,"last_input"):
-            return "Waiting for input"
+            return "กำลังรอข้อมูล"
         x = a.last_input
         key = (a.team,min(7,int(a.sound[0]*8)),min(3,int(a.sound[1]*4)))
         stamp = (id(a),tick)
@@ -24,19 +24,19 @@ class Linguist:
             self.dictionary[key] = (n,mean)
         n,mean = self.dictionary[key]
         if n<5:
-            return f"Learning sound context ({n}/5)"
+            return f"กำลังเรียนรู้ความหมาย ({n}/5)"
         context = []
         if mean[75]<.3:
-            context.append("low ammo")
+            context.append("กระสุนใกล้หมด")
         if np.max(mean[36:72])>.15:
-            context.append("under threat")
+            context.append("กำลังถูกคุกคาม")
         if np.max(mean[:36])>.15:
-            context.append("enemy or obstacle nearby")
+            context.append("มีศัตรูหรือสิ่งกีดขวางใกล้ ๆ")
         if np.min(mean[:36])<-.15:
-            context.append("ally or ammo nearby")
+            context.append("มีเพื่อนร่วมทีมหรือกระสุนใกล้ ๆ")
         if mean[72]>.4:
-            context.append("moving")
-        return "Possible context: "+(", ".join(context) or "unclear")+f" | n={n}"
+            context.append("กำลังเคลื่อนที่")
+        return "บริบทที่เป็นไปได้: "+(", ".join(context) or "ยังไม่ชัดเจน")+f" | n={n}"
 
     def save(self,path="sound_dictionary.json"):
         with open(path,"w",encoding="utf-8") as f:
