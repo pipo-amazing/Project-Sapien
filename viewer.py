@@ -3,6 +3,10 @@ import argparse
 import numpy as np
 import matplotlib.pyplot as plt
 from PIL import Image, ImageDraw, ImageFont, features
+import sys
+import subprocess
+import io
+from functools import lru_cache
 from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 from matplotlib import font_manager
 
@@ -26,16 +30,37 @@ import sounddevice as sd
 
 def main():
     thai_font = configure_fonts()
-    def show_meaning(ax, header, meaning):
-        ax.set_xlabel(header)
+    @lru_cache(maxsize=128)
+    def shaped_text(meaning):
+        if sys.platform == 'darwin':
+            from AppKit import NSAttributedString, NSFont, NSFontAttributeName, NSColor, NSForegroundColorAttributeName, NSImage, NSBitmapImageRep, NSPNGFileType
+            from Foundation import NSMakeRect, NSMakeSize
+            attrs = {NSFontAttributeName: NSFont.fontWithName_size_('Thonburi',24) or NSFont.systemFontOfSize_(24), NSForegroundColorAttributeName:NSColor.blackColor()}
+            text = NSAttributedString.alloc().initWithString_attributes_(meaning,attrs)
+            size = text.size()
+            img = NSImage.alloc().initWithSize_(NSMakeSize(size.width+8,size.height+8))
+            img.lockFocus()
+            text.drawInRect_(NSMakeRect(4,4,size.width,size.height))
+            img.unlockFocus()
+            rep = NSBitmapImageRep.imageRepWithData_(img.TIFFRepresentation())
+            return np.asarray(Image.open(io.BytesIO(bytes(rep.representationUsingType_properties_(NSPNGFileType,{})))).convert('RGBA'))
         if not thai_font or not features.check('raqm'):
-            ax.set_xlabel(header+'\n'+meaning)
-            return
-        font = ImageFont.truetype(thai_font, 24, layout_engine=ImageFont.Layout.RAQM)
+            return None
+        font = ImageFont.truetype(thai_font,24,layout_engine=ImageFont.Layout.RAQM)
         bounds = font.getbbox(meaning)
         im = Image.new('RGBA',(max(1,bounds[2]-bounds[0]+8),max(1,bounds[3]-bounds[1]+8)))
         ImageDraw.Draw(im).text((4-bounds[0],4-bounds[1]),meaning,font=font,fill='black')
-        ax.add_artist(AnnotationBbox(OffsetImage(np.asarray(im),zoom=.5),(.5,-.12),xycoords='axes fraction',frameon=False,annotation_clip=False))
+        return np.asarray(im)
+    def show_meaning(ax, header, meaning):
+        ax.set_xlabel(header)
+        try:
+            bitmap = shaped_text(meaning)
+        except Exception:
+            bitmap = None
+        if bitmap is None:
+            ax.set_xlabel(header+'\nThai renderer unavailable')
+            return
+        ax.add_artist(AnnotationBbox(OffsetImage(bitmap,zoom=.5),(.5,-.12),xycoords='axes fraction',frameon=False,annotation_clip=False))
     # Matplotlib does not reliably shape Thai combining marks. Render the
     # dictionary label through the OS text shaper when Pillow RAQM is available.
     parser = argparse.ArgumentParser()
