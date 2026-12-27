@@ -15,6 +15,7 @@ class Agent:
     last_heard: float = 0.
     cooldown: int = 0
     generation: int = 1
+    ammo: int = 5
 
 @dataclass
 class Arrow:
@@ -31,12 +32,19 @@ class VBN:
         for i in range(min(20,population)):
             team = i % 2
             pos = self.rng.uniform([5+60*team,5],[35+60*team,95])
-            self.agents.append(Agent(pos,Habilis(inputs=75,outputs=6,seed=int(self.rng.integers(2**32))),team,heading=team*np.pi))
+            self.agents.append(Agent(pos,Habilis(inputs=76,outputs=6,seed=int(self.rng.integers(2**32))),team,heading=team*np.pi))
         self.arrows = []
+        self.ammo_packs = np.array([self.free_ammo_position() for _ in range(12)])
         self.tick = self.births = 0
         self.kills = [0,0]
         self.broadcast = (0.,0.)
         self.broadcast_phase = 0.
+
+    def free_ammo_position(self):
+        while True:
+            p = self.rng.uniform(2,98,2)
+            if np.all(np.linalg.norm(self.obstacles[:,:2]-p,axis=1)>self.obstacles[:,2]+1):
+                return p
 
     def obstacle_hit(self,start,end):
         v = end-start
@@ -61,6 +69,13 @@ class VBN:
             error = (angle+np.pi-b.heading+np.pi)%(2*np.pi)-np.pi
             if b.team != a.team and abs(error) <= np.pi/36 and not self.obstacle_hit(a.pos,b.pos):
                 targeted[k] = max(targeted[k],strength)
+        for p in self.ammo_packs:
+            delta = p-a.pos
+            d = np.linalg.norm(delta)
+            k = int(((np.arctan2(delta[1],delta[0])-a.heading+np.pi/36)%(2*np.pi))*36/(2*np.pi))%36
+            if d<nearest[k]:
+                nearest[k] = d
+                vision[k] = -.5/(1+d/20)
         for k in range(36):
             angle = a.heading+k*2*np.pi/36
             ray = np.array([np.cos(angle),np.sin(angle)])
@@ -75,7 +90,7 @@ class VBN:
         heard = min(1.,sum(b.sound[1] for b in self.agents if b is not a and b.sound_phase<.5)+(self.broadcast[1] if self.broadcast_phase<.5 else 0.))
         previous = a.last_heard
         a.last_heard = heard
-        return np.r_[vision,targeted,a.motion,heard,previous]
+        return np.r_[vision,targeted,a.motion,heard,previous,a.ammo/10]
 
     def step(self):
         self.tick += 1
@@ -95,8 +110,16 @@ class VBN:
                 a.pos = target
             a.sound = (float(out[3]),float(out[4]))
             a.cooldown = max(0,a.cooldown-1)
-            if out[5]>.5:
+            if out[5]>.5 and a.ammo>0:
+                a.ammo -= 1
                 self.arrows.append(Arrow(a.pos.copy(),3*direction,a.team))
+        for i,p in enumerate(self.ammo_packs):
+            candidates = [a for a in self.agents if a.ammo<10 and np.linalg.norm(a.pos-p)<=1.5]
+            if candidates:
+                a = min(candidates,key=lambda a:np.linalg.norm(a.pos-p))
+                a.ammo = min(10,a.ammo+5)
+                a.brain.reward(2.)
+                self.ammo_packs[i] = self.free_ammo_position()
         dead = set()
         reinforcements = []
         remaining = []
