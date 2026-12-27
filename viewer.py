@@ -89,9 +89,9 @@ def main():
                 a.plot(ox+radius*np.cos(theta),oy+radius*np.sin(theta),np.zeros_like(theta),color="gray",linewidth=3)
             else:
                 a.add_patch(plt.Circle((ox,oy),radius,color="gray",alpha=.8))
-        plot(world.prey,"green","Prey",80)
-        plot(world.predators,"red","Predators",280)
-        plot([b.pos for b in world.agents],[(min(1,b.hunger/100), .35, 1-min(1,b.hunger/100)) for b in world.agents],"Habilis",160)
+        plot(world.prey,"green","Prey",45)
+        plot(world.predators,"red","Predators",158)
+        plot([b.pos for b in world.agents],[(min(1,b.hunger/100), .35, 1-min(1,b.hunger/100)) for b in world.agents],"Habilis",90)
         for b in world.agents:
             x,y = b.pos
             if not mode[0]:
