@@ -96,6 +96,9 @@ class VBN:
             wall = min(*a.pos, *(100-a.pos))
             reward -= .5*np.exp(-wall/4)
             reward -= .1*a.hunger/100
+            # Social reinforcement: isolation is costly, company is rewarding.
+            neighbors = sum(b is not a and np.linalg.norm(b.pos-a.pos) <= 12 for b in self.agents)
+            reward += 0.8*(1-np.exp(-neighbors/3)) - 0.4*np.exp(-neighbors/2)
             a.brain.reward(float(reward))
         dead = set()
         for i,p in enumerate(self.predators):
