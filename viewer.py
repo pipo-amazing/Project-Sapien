@@ -37,6 +37,25 @@ def main():
     generation = [1]
     ax = [fig.add_subplot(111)]
     cursor = [None]
+    tracked = [None]
+    stop_track = Button(fig.add_axes([.02,.16,.15,.06]), 'Stop Track')
+    def stop_tracking(_):
+        tracked[0] = None
+        tone[0] = (0.,0.)
+    stop_track.on_clicked(stop_tracking)
+    def select_agent(event):
+        if event.button != 1 or event.inaxes is not ax[0] or not world.agents:
+            return
+        positions = np.array([b.pos for b in world.agents])
+        if mode[0]:
+            px,py,_ = proj3d.proj_transform(positions[:,0],positions[:,1],np.zeros(len(positions)),ax[0].get_proj())
+            positions = np.column_stack((px,py))
+        pixels = ax[0].transData.transform(positions)
+        distances = np.linalg.norm(pixels-[event.x,event.y],axis=1)
+        j = int(np.argmin(distances))
+        if distances[j] <= 15:
+            tracked[0] = world.agents[j]
+    fig.canvas.mpl_connect('button_press_event',select_agent)
     tone = [(0., 0.)]
     phase = [0.]
     def audio(outdata, frames, time, status):
@@ -49,7 +68,8 @@ def main():
         cursor[0] = (event.x, event.y) if event.inaxes is ax[0] else None
     def leave(event):
         cursor[0] = None
-        tone[0] = (0.,0.)
+        if tracked[0] is None:
+            tone[0] = (0.,0.)
     fig.canvas.mpl_connect('motion_notify_event', move)
     fig.canvas.mpl_connect('figure_leave_event', leave)
     stream = None
@@ -77,7 +97,7 @@ def main():
                 world.broadcast = ((freq.val-150)/1850, amp.val) if talking[0] else (0.,0.)
                 world.step()
         a = ax[0]
-        if frame % 2 and cursor[0] is None:
+        if frame % 2 and cursor[0] is None and tracked[0] is None:
             return
         a.clear()
         a.set_xlim(0,100)
@@ -123,7 +143,19 @@ def main():
                     a.add_patch(plt.Circle((x,y),2+b.sound[1]*5,fill=False,color="purple",alpha=.4))
         a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | A {sum(b.team==0 for b in world.agents)} | B {sum(b.team==1 for b in world.agents)} | Kills {world.kills} | Births {world.births}")
         tone[0] = (0.,0.)
-        if listening[0] and cursor[0] is not None and world.agents:
+        if tracked[0] is not None and not any(b is tracked[0] for b in world.agents):
+            tracked[0] = None
+        if tracked[0] is not None and listening[0]:
+            b = tracked[0]
+            tone[0] = b.sound
+            x,y = b.pos
+            if mode[0]:
+                a.scatter([x],[y],[0],s=220,facecolors='none',edgecolors='green',depthshade=False)
+            else:
+                a.scatter([x],[y],s=220,facecolors='none',edgecolors='green')
+            meaning = linguist.translate(b,world.tick) if b.sound[1]>.1 else 'Silent'
+            a.set_xlabel(f'Tracking Habilis | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{meaning}')
+        elif listening[0] and cursor[0] is not None and world.agents:
             positions = np.array([b.pos for b in world.agents])
             if mode[0]:
                 px, py, _ = proj3d.proj_transform(positions[:,0], positions[:,1], np.zeros(len(positions)), a.get_proj())
