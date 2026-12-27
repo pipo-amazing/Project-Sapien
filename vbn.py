@@ -67,12 +67,17 @@ class VBN:
             d = p-positions
             nearest = np.argmin(np.linalg.norm(d, axis=1))
             v = d[nearest]
-            self.prey[i] = np.clip(p + .65*v/max(np.linalg.norm(v), 1e-9), 0, 100)
+            next_pos = p + .65*v/max(np.linalg.norm(v), 1e-9)
+            self.prey[i] = self.rng.uniform(1,99,2) if np.any(next_pos <= 0) or np.any(next_pos >= 100) else next_pos
             distances = np.linalg.norm(positions-self.prey[i], axis=1)
             if distances.min() < 1.2:
                 a = self.agents[int(distances.argmin())]
-                a.hunger = max(0, a.hunger-35)
-                a.brain.reward(1)
+                # Share food with every agent within five world units of the hunter.
+                for b in self.agents:
+                    if np.linalg.norm(b.pos-a.pos) <= 5:
+                        relief = min(b.hunger,35)
+                        b.hunger = max(0,b.hunger-35)
+                        b.brain.reward(relief/35)
                 self.prey[i] = self.rng.uniform(0, 100, 2)
         # Continuous proximity feedback, before lethal encounters.
         for a in self.agents:
