@@ -12,6 +12,7 @@ class Habilis:
         self.state = np.zeros(n, dtype=np.float32)
         self.phase = np.zeros(n, dtype=np.float32)
         self.trace = np.zeros_like(self.w)
+        self.action_trace = np.zeros((outputs, self.fan_in), dtype=np.float32)
 
     def step(self, sensory, dt=0.1):
         pre = np.concatenate((np.asarray(sensory, dtype=np.float32), self.state))
@@ -24,10 +25,15 @@ class Habilis:
         self.trace *= 0.95
         self.trace += spikes[:, None] * incoming
         self.state = spikes
-        return frequency[-self.outputs:] / (1.2 / 0.35)
+        mean = 0.5 + 0.4*np.tanh(np.sum(self.w[-self.outputs:] * incoming[-self.outputs:], axis=1))
+        noise = self.rng.normal(0, 0.2, self.outputs)
+        self.action_trace *= 0.9
+        self.action_trace += (noise[:, None] * incoming[-self.outputs:]).astype(np.float32)
+        return np.clip(mean + noise, 0, 1)
 
     def reward(self, value):
-        self.w += 0.001 * value * self.trace
+        self.w[:-self.outputs] += 0.001 * value * self.trace[:-self.outputs]
+        self.w[-self.outputs:] += 0.02 * value * self.action_trace
         np.clip(self.w, -2, 2, out=self.w)
 
     def offspring(self, other):
