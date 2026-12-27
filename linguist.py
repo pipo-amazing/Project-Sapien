@@ -1,31 +1,43 @@
-"""Sample raw sensory inputs and sound outputs without language inference."""
+"""On-demand sound/context dictionary; no background training."""
+import numpy as np
 import json
-from collections import deque
 
 class Linguist:
     def __init__(self):
-        self.records = deque(maxlen=2048)
-        self.trial = 0
-        self.last_tick = -1
+        self.dictionary = {}
+        self.last = None
 
     def observe(self,world):
-        if world.tick < self.last_tick:
-            self.trial += 1
-        self.last_tick = world.tick
-        if world.tick % 10:
-            return
-        for i,a in enumerate(world.agents):
-            if not hasattr(a,"last_input") or a.sound[1] <= .1:
-                continue
-            record = {"trial":self.trial,"tick":world.tick,"agent":i,"team":a.team,
-                      "input":a.last_input.round(3).tolist(),
-                      "sound":[round(float(x),3) for x in a.sound]}
-            self.records.append(record)
+        pass
 
-    def translate(self,a):
-        return f"Raw sound log | {len(self.records)} samples"
+    def translate(self,a,tick):
+        if not hasattr(a,"last_input"):
+            return "Waiting for input"
+        x = a.last_input
+        key = (a.team,min(7,int(a.sound[0]*8)),min(3,int(a.sound[1]*4)))
+        stamp = (id(a),tick)
+        if stamp != self.last:
+            self.last = stamp
+            n,mean = self.dictionary.get(key,(0,np.zeros(len(x))))
+            n += 1
+            mean += (x-mean)/n
+            self.dictionary[key] = (n,mean)
+        n,mean = self.dictionary[key]
+        if n<5:
+            return f"Learning sound context ({n}/5)"
+        context = []
+        if mean[75]<.3:
+            context.append("low ammo")
+        if np.max(mean[36:72])>.15:
+            context.append("under threat")
+        if np.max(mean[:36])>.15:
+            context.append("enemy or obstacle nearby")
+        if np.min(mean[:36])<-.15:
+            context.append("ally or ammo nearby")
+        if mean[72]>.4:
+            context.append("moving")
+        return "Possible context: "+(", ".join(context) or "unclear")+f" | n={n}"
 
-    def save(self,path="sound_log.jsonl"):
+    def save(self,path="sound_dictionary.json"):
         with open(path,"w",encoding="utf-8") as f:
-            for record in self.records:
-                f.write(json.dumps(record,separators=(",",":"))+"\n")
+            json.dump({str(k):{"samples":n,"mean_input":m.round(3).tolist()} for k,(n,m) in self.dictionary.items()},f)
