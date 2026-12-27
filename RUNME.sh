@@ -10,7 +10,7 @@ if [ ! -x .venv/bin/python ]; then
 fi
 .venv/bin/python -m pip install numpy matplotlib sounddevice pillow
 if [ "$(uname -s)" = Darwin ]; then
-    .venv/bin/python -m pip install pyobjc-framework-Cocoa
+    .venv/bin/python -m pip install --only-binary=:all: 'pyobjc-core<12' 'pyobjc-framework-Cocoa<12' || echo 'Native Thai renderer unavailable; using Pillow fallback.'
 fi
 if [ "${1:-}" = '--headless' ]; then
     shift
