@@ -95,7 +95,11 @@ class VBN:
         self.broadcast_phase = (self.broadcast_phase+.02+.23*self.broadcast[0])%1
         for a in self.agents:
             a.sound_phase = (a.sound_phase+.02+.23*a.sound[0])%1
-        actions = [a.brain.step(self.sense(a)) for a in self.agents]
+        actions = []
+        for a in self.agents:
+            sensory = self.sense(a)
+            a.last_input = sensory
+            actions.append(a.brain.step(sensory))
         for a,out in zip(self.agents,actions):
             old_ammo_distance = np.min(np.linalg.norm(self.ammo_packs-a.pos,axis=1))
             a.heading += .5*(out[1]-out[2])
