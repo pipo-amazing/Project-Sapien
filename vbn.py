@@ -13,6 +13,7 @@ class Agent:
     motion: float = 0.0
     sound: tuple = (0., 0.)
     cooldown: int = 0
+    generation: int = 1
 
 class VBN:
     def __init__(self, seed=1, population=12):
@@ -49,7 +50,12 @@ class VBN:
         for a, out in zip(self.agents, actions):
             a.heading += (out[1]-out[2])*.5
             a.motion = float(out[0])
-            a.pos = np.clip(a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)]), 0, 100)
+            next_pos = a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)])
+            if np.any(next_pos <= 0) or np.any(next_pos >= 100):
+                a.brain.reward(-1.0)
+                a.pos = self.rng.uniform(1, 99, 2)
+            else:
+                a.pos = next_pos
             a.sound = (float(out[3]), float(out[4]))
             a.age += 1
             a.hunger += .04 + .08*a.motion
@@ -104,7 +110,7 @@ class VBN:
                     if len(self.agents)+len(children)>=100:
                         break
                     self.births += 1
-                    children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain)))
+                    children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain), generation=max(a.generation,b.generation)+1))
                     a.cooldown = b.cooldown = 150
                     a.hunger += 10
                     b.hunger += 10
