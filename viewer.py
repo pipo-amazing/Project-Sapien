@@ -3,6 +3,7 @@ import argparse
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
+from matplotlib.widgets import Slider, Button
 from vbn import VBN
 from mpl_toolkits.mplot3d import proj3d
 import sounddevice as sd
@@ -14,6 +15,15 @@ def main():
     args = parser.parse_args()
     world = VBN(seed=args.seed)
     fig = plt.figure(figsize=(10, 8))
+    fig.subplots_adjust(bottom=.24)
+    talking = [False]
+    freq = Slider(fig.add_axes([.2,.12,.55,.03]), 'Talk Hz', 150, 2000, valinit=500)
+    amp = Slider(fig.add_axes([.2,.07,.55,.03]), 'Amplitude', 0, 1, valinit=.5)
+    talk = Button(fig.add_axes([.78,.07,.17,.08]), 'Talk OFF')
+    def toggle(_):
+        talking[0] = not talking[0]
+        talk.label.set_text('Talk ON' if talking[0] else 'Talk OFF')
+    talk.on_clicked(toggle)
     mode = [False]
     paused = [False]
     generation = [1]
@@ -55,6 +65,7 @@ def main():
                 if not world.agents:
                     generation[0] += 1
                     world = VBN(seed=args.seed+generation[0]-1)
+                world.broadcast = ((freq.val-150)/1850, amp.val) if talking[0] else (0.,0.)
                 world.step()
         a = ax[0]
         a.clear()
@@ -74,9 +85,11 @@ def main():
                     a.scatter(points[:,0],points[:,1],c=c,label=label,s=size)
         plot(world.prey,"green","Prey",20)
         plot(world.predators,"red","Predators",70)
-        plot([b.pos for b in world.agents],"royalblue","Habilis",40)
+        plot([b.pos for b in world.agents],[(min(1,b.hunger/100), .35, 1-min(1,b.hunger/100)) for b in world.agents],"Habilis",40)
         for b in world.agents:
             x,y = b.pos
+            if not mode[0]:
+                a.text(x,y+1.5,f'{b.hunger:.0f}%',fontsize=6,ha='center')
             dx,dy = 2*np.cos(b.heading),2*np.sin(b.heading)
             if mode[0]:
                 a.plot([x,x+dx],[y,y+dy],[0,0],color="navy")
@@ -88,7 +101,7 @@ def main():
                 a.plot([x,x+dx],[y,y+dy],color="navy")
                 if b.sound[1]>.1:
                     a.add_patch(plt.Circle((x,y),2+b.sound[1]*5,fill=False,color="purple",alpha=.4))
-        a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | Population {len(world.agents)}")
+        a.set_title(f"VBN | Trial {generation[0]} | Tick {world.tick} | Population {len(world.agents)} | Births {world.births}")
         tone[0] = (0.,0.)
         if cursor[0] is not None and world.agents:
             positions = np.array([b.pos for b in world.agents])
