@@ -21,10 +21,16 @@ class VBN:
         self.prey = self.rng.uniform(0, 100, (25, 2))
         self.predators = self.rng.uniform(0, 100, (3, 2))
         self.tick = 0
+        self.broadcast = (0., 0.)
+        self.births = 0
 
     def sense(self, a):
         image = np.zeros((24, 24))
         c, s = np.cos(a.heading), np.sin(a.heading)
+        f, side = np.indices((24,24))
+        wx = a.pos[0] + c*f - s*(side-12)
+        wy = a.pos[1] + s*f + c*(side-12)
+        image[(wx<0)|(wx>100)|(wy<0)|(wy>100)] = .9
         for points, value in ((self.prey, .4), (self.predators, 1.), ([b.pos for b in self.agents if b is not a], .7)):
             for p in points:
                 x, y = p - a.pos
@@ -33,6 +39,8 @@ class VBN:
                     image[int(forward), int(side+12)] = value
         audible = [(b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)), b.sound[0]) for b in self.agents if b is not a]
         loudness, frequency = max(audible, default=(0.,0.))
+        if self.broadcast[1] > 0:
+            frequency, loudness = self.broadcast
         return np.r_[image.ravel(), a.motion, a.hunger/100, frequency, loudness]
 
     def step(self):
@@ -44,7 +52,7 @@ class VBN:
             a.pos = np.clip(a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)]), 0, 100)
             a.sound = (float(out[3]), float(out[4]))
             a.age += 1
-            a.hunger += .08
+            a.hunger += .04 + .08*a.motion
             a.cooldown = max(0, a.cooldown-1)
         if not self.agents:
             return
@@ -74,6 +82,9 @@ class VBN:
                 distance = np.min(np.linalg.norm(delta[visible], axis=1))
                 fear = 0.15 + np.exp(-distance/10)
             reward = 0.3*np.exp(-d_prey/10) - np.exp(-d_predator/10) - fear
+            wall = min(*a.pos, *(100-a.pos))
+            reward -= .5*np.exp(-wall/4)
+            reward -= .1*a.hunger/100
             a.brain.reward(float(reward))
         dead = set()
         for i,p in enumerate(self.predators):
@@ -86,12 +97,15 @@ class VBN:
         # Proximity-based reproduction baseline; no forced groups.
         children = []
         for i,a in enumerate(self.agents):
-            if a.age < 300 or a.cooldown or a.hunger > 50:
+            if a.age < 100 or a.cooldown or a.hunger > 85:
                 continue
             for b in self.agents[i+1:]:
-                if b.age >= 300 and not b.cooldown and b.hunger <= 50 and np.linalg.norm(a.pos-b.pos)<2:
+                if b.age >= 100 and not b.cooldown and b.hunger <= 85 and np.linalg.norm(a.pos-b.pos)<1.2:
+                    if len(self.agents)+len(children)>=100:
+                        break
+                    self.births += 1
                     children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain)))
-                    a.cooldown = b.cooldown = 300
+                    a.cooldown = b.cooldown = 150
                     a.hunger += 10
                     b.hunger += 10
                     break
