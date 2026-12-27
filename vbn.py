@@ -14,6 +14,8 @@ class Agent:
     sound: tuple = (0., 0.)
     cooldown: int = 0
     generation: int = 1
+    sound_phase: float = 0.0
+    last_heard: float = 0.0
 
 class VBN:
     def __init__(self, seed=1, population=12):
@@ -24,6 +26,7 @@ class VBN:
         self.predators = np.array([self.free_position() for _ in range(3)])
         self.tick = 0
         self.broadcast = (0., 0.)
+        self.broadcast_phase = 0.0
         self.births = 0
 
     def clearance(self, p):
@@ -55,14 +58,20 @@ class VBN:
                     image[int(forward), int(side+12)] = value
         for ox,oy,radius in self.obstacles:
             image[(wx-ox)**2+(wy-oy)**2 <= radius**2] = .85
-        audible = [(b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)), b.sound[0]) for b in self.agents if b is not a]
-        loudness, frequency = max(audible, default=(0.,0.))
-        if self.broadcast[1] > 0:
-            frequency, loudness = self.broadcast
-        return np.r_[image.ravel(), a.motion, a.hunger/100, frequency, loudness]
+        signals = [b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)) for b in self.agents if b is not a and b.sound_phase < .5]
+        if self.broadcast_phase < .5:
+            signals.append(self.broadcast[1])
+        heard = min(1., sum(signals))
+        previous = a.last_heard
+        a.last_heard = heard
+        return np.r_[image.ravel(), a.motion, a.hunger/100, heard, previous]
 
     def step(self):
         self.tick += 1
+        # Scaled audio: 0.02 to 0.25 cycles per world tick (4–50 ticks per cycle).
+        self.broadcast_phase = (self.broadcast_phase + .02 + .23*self.broadcast[0]) % 1
+        for a in self.agents:
+            a.sound_phase = (a.sound_phase + .02 + .23*a.sound[0]) % 1
         actions = [a.brain.step(self.sense(a)) for a in self.agents]
         for a, out in zip(self.agents, actions):
             a.heading += (out[1]-out[2])*.5
