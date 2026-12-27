@@ -72,7 +72,7 @@ class VBN:
                 d = np.min(projection[valid]-np.sqrt(discriminant[valid]))
                 if d<nearest[k]:
                     vision[k] = .5/(1+max(0,d)/20)
-        heard = min(1.,sum(b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)) for b in self.agents if b is not a and b.sound_phase<.5)+(self.broadcast[1] if self.broadcast_phase<.5 else 0.))
+        heard = min(1.,sum(b.sound[1] for b in self.agents if b is not a and b.sound_phase<.5)+(self.broadcast[1] if self.broadcast_phase<.5 else 0.))
         previous = a.last_heard
         a.last_heard = heard
         return np.r_[vision,targeted,a.motion,heard,previous]
@@ -98,6 +98,7 @@ class VBN:
             if out[5]>.5:
                 self.arrows.append(Arrow(a.pos.copy(),3*direction,a.team))
         dead = set()
+        reinforcements = []
         remaining = []
         for arrow in self.arrows:
             end = arrow.pos+arrow.velocity
@@ -118,6 +119,12 @@ class VBN:
                     if j not in dead and b.team == arrow.team:
                         b.brain.reward(10.)
                 self.agents[i].brain.reward(-10.)
+                parents = [b for j,b in enumerate(self.agents) if j not in dead and b.team == arrow.team]
+                if parents:
+                    p = parents[int(self.rng.integers(len(parents)))]
+                    q = parents[int(self.rng.integers(len(parents)))]
+                    reinforcements.append(Agent(p.pos.copy(),p.brain.offspring(q.brain),p.team,heading=p.heading,cooldown=50,generation=max(p.generation,q.generation)+1))
+                    self.births += 1
             else:
                 arrow.pos = end
                 arrow.life -= 1
@@ -125,10 +132,11 @@ class VBN:
                     remaining.append(arrow)
         self.arrows = remaining
         self.agents = [a for i,a in enumerate(self.agents) if i not in dead]
+        self.agents.extend(reinforcements)
         children = []
         counts = [sum(a.team==t for a in self.agents) for t in range(2)]
         for i,a in enumerate(self.agents):
-            if a.cooldown or counts[a.team]>=10:
+            if a.cooldown or counts[a.team]>=20 or len(self.agents)+len(children)>=20:
                 continue
             for b in self.agents[i+1:]:
                 if b.team==a.team and not b.cooldown and np.linalg.norm(a.pos-b.pos)<=4 and not self.obstacle_hit(a.pos,b.pos):
