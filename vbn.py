@@ -134,10 +134,10 @@ class VBN:
         # Proximity-based reproduction baseline; no forced groups.
         children = []
         for i,a in enumerate(self.agents):
-            if a.age < 100 or a.cooldown or a.hunger > 85:
+            if a.cooldown:
                 continue
             for b in self.agents[i+1:]:
-                if b.age >= 100 and not b.cooldown and b.hunger <= 85 and np.linalg.norm(a.pos-b.pos)<1.2 and not self.blocked(a.pos,b.pos):
+                if not b.cooldown and np.linalg.norm(a.pos-b.pos)<=2 and not self.blocked(a.pos,b.pos):
                     if len(self.agents)+len(children)>=100:
                         break
                     self.births += 1
