@@ -2,7 +2,8 @@
 import argparse
 import numpy as np
 import matplotlib.pyplot as plt
-import unicodedata
+from PIL import Image, ImageDraw, ImageFont, features
+from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 from matplotlib import font_manager
 
 def configure_fonts():
@@ -12,7 +13,7 @@ def configure_fonts():
             from matplotlib.ft2font import FT2Font
             if FT2Font(path).get_char_index(ord('ก')):
                 plt.rcParams['font.family'] = [family, 'DejaVu Sans']
-                return
+                return path
         except (ValueError, OSError, RuntimeError):
             continue
     print('Thai font not found; install Noto Sans Thai and restart.')
@@ -24,7 +25,17 @@ from mpl_toolkits.mplot3d import proj3d
 import sounddevice as sd
 
 def main():
-    configure_fonts()
+    thai_font = configure_fonts()
+    def show_meaning(ax, header, meaning):
+        ax.set_xlabel(header)
+        if not thai_font or not features.check('raqm'):
+            ax.set_xlabel(header+'\n'+meaning)
+            return
+        font = ImageFont.truetype(thai_font, 24, layout_engine=ImageFont.Layout.RAQM)
+        bounds = font.getbbox(meaning)
+        im = Image.new('RGBA',(max(1,bounds[2]-bounds[0]+8),max(1,bounds[3]-bounds[1]+8)))
+        ImageDraw.Draw(im).text((4-bounds[0],4-bounds[1]),meaning,font=font,fill='black')
+        ax.add_artist(AnnotationBbox(OffsetImage(np.asarray(im),zoom=.5),(.5,-.12),xycoords='axes fraction',frameon=False,annotation_clip=False))
     # Matplotlib does not reliably shape Thai combining marks. Render the
     # dictionary label through the OS text shaper when Pillow RAQM is available.
     parser = argparse.ArgumentParser()
@@ -176,7 +187,7 @@ def main():
             else:
                 a.scatter([x],[y],s=220,facecolors='none',edgecolors='green')
             meaning = linguist.translate(b,world.tick) if b.sound[1]>.1 else 'Silent'
-            a.set_xlabel(f'Tracking Habilis | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{meaning}')
+            show_meaning(a,f'Tracking Habilis | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}',meaning)
         elif listening[0] and cursor[0] is not None and world.agents:
             positions = np.array([b.pos for b in world.agents])
             if mode[0]:
@@ -207,7 +218,7 @@ def main():
                 j = min(inside)[1]
                 b = world.agents[j]
                 tone[0] = b.sound
-                a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{linguist.translate(b,world.tick)}')
+                show_meaning(a,f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}',linguist.translate(b,world.tick))
         # Team and ammo colors are fixed; avoid rebuilding legend each frame.
         fig.suptitle("2: top view | 3: perspective | Space: pause/resume")
     animation = FuncAnimation(fig,draw,interval=100,cache_frame_data=False)
