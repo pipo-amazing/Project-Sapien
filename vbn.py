@@ -73,8 +73,10 @@ class VBN:
         for a in self.agents:
             a.sound_phase = (a.sound_phase + .02 + .23*a.sound[0]) % 1
         prey_before = [np.min(np.linalg.norm(self.prey-a.pos, axis=1)) for a in self.agents]
+        positions_before = [a.pos.copy() for a in self.agents]
         actions = [a.brain.step(self.sense(a)) for a in self.agents]
-        for a, out, old_distance in zip(self.agents, actions, prey_before):
+        for i, (a, out, old_distance) in enumerate(zip(self.agents, actions, prey_before)):
+            old_pos = positions_before[i]
             a.heading += (out[1]-out[2])*.5
             a.motion = float(out[0])
             next_pos = a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)])
@@ -87,7 +89,18 @@ class VBN:
             else:
                 a.pos = next_pos
             new_distance = np.min(np.linalg.norm(self.prey-a.pos, axis=1))
-            a.brain.reward(float(2.0 * (old_distance-new_distance)))
+            if np.linalg.norm(a.pos-old_pos) <= 1.00001:
+                reward = 8.0 * (old_distance-new_distance)
+                old_danger = np.min(np.linalg.norm(self.predators-old_pos, axis=1))
+                new_danger = np.min(np.linalg.norm(self.predators-a.pos, axis=1))
+                reward += 9.0 * np.exp(-old_danger/10) * (new_danger-old_danger)
+                mates = [positions_before[j] for j,b in enumerate(self.agents) if j != i and not b.cooldown]
+                if not a.cooldown and mates and len(self.agents) < 20:
+                    mates = np.asarray(mates)
+                    old_mate = np.min(np.linalg.norm(mates-old_pos, axis=1))
+                    new_mate = np.min(np.linalg.norm(mates-a.pos, axis=1))
+                    reward += 10.0 * (old_mate-new_mate)
+                a.brain.reward(float(reward))
             a.sound = (float(out[3]), float(out[4]))
             a.age += 1
             a.hunger += .04 + .08*a.motion
@@ -109,7 +122,7 @@ class VBN:
                     if np.linalg.norm(b.pos-a.pos) <= 5:
                         relief = min(b.hunger,35)
                         b.hunger = max(0,b.hunger-35)
-                        b.brain.reward(relief/35)
+                        b.brain.reward(8.0*relief/35)
                 self.prey[i] = self.free_position()
         # Continuous proximity feedback, before lethal encounters.
         for a in self.agents:
@@ -124,7 +137,7 @@ class VBN:
             if np.any(visible):
                 distance = np.min(np.linalg.norm(delta[visible], axis=1))
                 fear = 0.15 + np.exp(-distance/10)
-            reward = 0.8*np.exp(-d_prey/10) - np.exp(-d_predator/10) - fear
+            reward = 0.8*np.exp(-d_prey/10) - 0.9*np.exp(-d_predator/10) - 0.9*fear
             wall = min(*a.pos, *(100-a.pos))
             reward -= .5*np.exp(-wall/4)
             reward -= .6*np.exp(-max(0,self.clearance(a.pos))/2)
@@ -155,8 +168,8 @@ class VBN:
                     self.births += 1
                     children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain), generation=max(a.generation,b.generation)+1))
                     a.cooldown = b.cooldown = 50
-                    a.brain.reward(5.0)
-                    b.brain.reward(5.0)
+                    a.brain.reward(10.0)
+                    b.brain.reward(10.0)
                     a.hunger += 3
                     b.hunger += 3
                     break
