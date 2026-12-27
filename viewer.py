@@ -89,7 +89,9 @@ def main():
         for b in world.agents:
             x,y = b.pos
             if not mode[0]:
-                a.text(x,y+1.5,f'{b.hunger:.0f}%',fontsize=6,ha='center')
+                a.text(x,y+1.5,f'G{b.generation} | {b.hunger:.0f}%',fontsize=6,ha='center')
+            else:
+                a.text(x,y,1.5,f'G{b.generation} | {b.hunger:.0f}%',fontsize=6,ha='center')
             dx,dy = 2*np.cos(b.heading),2*np.sin(b.heading)
             if mode[0]:
                 a.plot([x,x+dx],[y,y+dy],[0,0],color="navy")
