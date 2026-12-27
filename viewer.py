@@ -89,15 +89,16 @@ def main():
                 a.plot(ox+radius*np.cos(theta),oy+radius*np.sin(theta),np.zeros_like(theta),color="gray",linewidth=3)
             else:
                 a.add_patch(plt.Circle((ox,oy),radius,color="gray",alpha=.8))
+        plot(world.ammo_packs,"gold","Ammo",35)
         for team,color in enumerate(("royalblue","crimson")):
             plot([b.pos for b in world.agents if b.team==team],color,f"Team {team+1}",90)
             plot([b.pos for b in world.arrows if b.team==team],color,f"Arrows {team+1}",8)
         for b in world.agents:
             x,y = b.pos
             if not mode[0]:
-                a.text(x,y+1.5,f'G{b.generation}',fontsize=6,ha='center')
+                a.text(x,y+1.5,f'G{b.generation} | {b.ammo}/10',fontsize=6,ha='center')
             else:
-                a.text(x,y,1.5,f'G{b.generation}',fontsize=6,ha='center')
+                a.text(x,y,1.5,f'G{b.generation} | {b.ammo}/10',fontsize=6,ha='center')
             dx,dy = 2*np.cos(b.heading),2*np.sin(b.heading)
             if mode[0]:
                 a.plot([x,x+dx],[y,y+dy],[0,0],color="navy")
