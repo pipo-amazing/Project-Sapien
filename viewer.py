@@ -73,9 +73,9 @@ def main():
                 if world.finished:
                     generation[0] += 1
                     world = VBN(seed=args.seed+generation[0]-1)
+                    linguist.last = None
                 world.broadcast = ((freq.val-150)/1850, amp.val) if talking[0] else (0.,0.)
                 world.step()
-                linguist.observe(world)
         a = ax[0]
         if frame % 2 and cursor[0] is None:
             return
@@ -153,7 +153,7 @@ def main():
                 j = min(inside)[1]
                 b = world.agents[j]
                 tone[0] = b.sound
-                a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{linguist.translate(b)}')
+                a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{linguist.translate(b,world.tick)}')
         # Team and ammo colors are fixed; avoid rebuilding legend each frame.
         fig.suptitle("2: top view | 3: perspective | Space: pause/resume")
     animation = FuncAnimation(fig,draw,interval=100,cache_frame_data=False)
