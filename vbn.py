@@ -1,0 +1,94 @@
+"""VBN: Virtual Basic Natural. Headless 2D baseline."""
+from dataclasses import dataclass, field
+import numpy as np
+from habilis import Habilis
+
+@dataclass
+class Agent:
+    pos: np.ndarray
+    brain: Habilis = field(default_factory=Habilis)
+    hunger: float = 0.0
+    age: int = 0
+    heading: float = 0.0
+    motion: float = 0.0
+    sound: tuple = (0., 0.)
+    cooldown: int = 0
+
+class VBN:
+    def __init__(self, seed=1, population=12):
+        self.rng = np.random.default_rng(seed)
+        self.agents = [Agent(self.rng.uniform(0, 100, 2), Habilis(seed=int(self.rng.integers(2**32)))) for _ in range(population)]
+        self.prey = self.rng.uniform(0, 100, (25, 2))
+        self.predators = self.rng.uniform(0, 100, (3, 2))
+        self.tick = 0
+
+    def sense(self, a):
+        image = np.zeros((24, 24))
+        c, s = np.cos(a.heading), np.sin(a.heading)
+        for points, value in ((self.prey, .4), (self.predators, 1.), ([b.pos for b in self.agents if b is not a], .7)):
+            for p in points:
+                x, y = p - a.pos
+                forward, side = c*x+s*y, -s*x+c*y
+                if 0 <= forward < 24 and -12 <= side < 12:
+                    image[int(forward), int(side+12)] = value
+        audible = [(b.sound[1]/(1+np.linalg.norm(b.pos-a.pos)), b.sound[0]) for b in self.agents if b is not a]
+        loudness, frequency = max(audible, default=(0.,0.))
+        return np.r_[image.ravel(), a.motion, a.hunger/100, frequency, loudness]
+
+    def step(self):
+        self.tick += 1
+        actions = [a.brain.step(self.sense(a)) for a in self.agents]
+        for a, out in zip(self.agents, actions):
+            a.heading += (out[1]-out[2])*.5
+            a.motion = float(out[0])
+            a.pos = np.clip(a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)]), 0, 100)
+            a.sound = (float(out[3]), float(out[4]))
+            a.age += 1
+            a.hunger += .08
+            a.cooldown = max(0, a.cooldown-1)
+        if not self.agents:
+            return
+        positions = np.array([a.pos for a in self.agents])
+        for i, p in enumerate(self.prey):
+            d = p-positions
+            nearest = np.argmin(np.linalg.norm(d, axis=1))
+            v = d[nearest]
+            self.prey[i] = np.clip(p + .65*v/max(np.linalg.norm(v), 1e-9), 0, 100)
+            distances = np.linalg.norm(positions-self.prey[i], axis=1)
+            if distances.min() < 1.2:
+                a = self.agents[int(distances.argmin())]
+                a.hunger = max(0, a.hunger-35)
+                a.brain.reward(1)
+                self.prey[i] = self.rng.uniform(0, 100, 2)
+        dead = set()
+        for i,p in enumerate(self.predators):
+            d = positions-p
+            j = int(np.argmin(np.linalg.norm(d,axis=1)))
+            self.predators[i] = np.clip(p+.4*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
+            if np.linalg.norm(self.predators[i]-positions[j]) < 1:
+                dead.add(j)
+        self.agents = [a for i,a in enumerate(self.agents) if i not in dead and a.hunger < 100]
+        # Proximity-based reproduction baseline; no forced groups.
+        children = []
+        for i,a in enumerate(self.agents):
+            if a.age < 300 or a.cooldown or a.hunger > 50:
+                continue
+            for b in self.agents[i+1:]:
+                if b.age >= 300 and not b.cooldown and b.hunger <= 50 and np.linalg.norm(a.pos-b.pos)<2:
+                    children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain)))
+                    a.cooldown = b.cooldown = 300
+                    a.hunger += 10
+                    b.hunger += 10
+                    break
+            if len(self.agents)+len(children)>=100:
+                break
+        self.agents.extend(children)
+
+if __name__ == "__main__":
+    world = VBN()
+    for _ in range(2000):
+        world.step()
+        if world.tick % 100 == 0:
+            print(world.tick, len(world.agents))
+        if not world.agents:
+            break
