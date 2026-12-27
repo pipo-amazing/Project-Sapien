@@ -160,6 +160,7 @@ def main():
     try:
         plt.show()
     finally:
+        linguist.save()
         if stream is not None:
             stream.close()
 
