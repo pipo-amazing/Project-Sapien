@@ -83,6 +83,12 @@ def main():
                     a.scatter(points[:,0],points[:,1],np.zeros(len(points)),c=c,label=label,s=size,depthshade=False)
                 else:
                     a.scatter(points[:,0],points[:,1],c=c,label=label,s=size)
+        for ox,oy,radius in world.obstacles:
+            if mode[0]:
+                theta = np.linspace(0,2*np.pi,65)
+                a.plot(ox+radius*np.cos(theta),oy+radius*np.sin(theta),np.zeros_like(theta),color="gray",linewidth=3)
+            else:
+                a.add_patch(plt.Circle((ox,oy),radius,color="gray",alpha=.8))
         for team,color in enumerate(("royalblue","crimson")):
             plot([b.pos for b in world.agents if b.team==team],color,f"Team {team+1}",90)
             plot([b.pos for b in world.arrows if b.team==team],color,f"Arrows {team+1}",8)
