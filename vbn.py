@@ -72,8 +72,9 @@ class VBN:
         self.broadcast_phase = (self.broadcast_phase + .02 + .23*self.broadcast[0]) % 1
         for a in self.agents:
             a.sound_phase = (a.sound_phase + .02 + .23*a.sound[0]) % 1
+        prey_before = [np.min(np.linalg.norm(self.prey-a.pos, axis=1)) for a in self.agents]
         actions = [a.brain.step(self.sense(a)) for a in self.agents]
-        for a, out in zip(self.agents, actions):
+        for a, out, old_distance in zip(self.agents, actions, prey_before):
             a.heading += (out[1]-out[2])*.5
             a.motion = float(out[0])
             next_pos = a.pos + a.motion*np.array([np.cos(a.heading), np.sin(a.heading)])
@@ -85,6 +86,8 @@ class VBN:
                 a.motion = 0.0
             else:
                 a.pos = next_pos
+            new_distance = np.min(np.linalg.norm(self.prey-a.pos, axis=1))
+            a.brain.reward(float(2.0 * (old_distance-new_distance)))
             a.sound = (float(out[3]), float(out[4]))
             a.age += 1
             a.hunger += .04 + .08*a.motion
@@ -121,7 +124,7 @@ class VBN:
             if np.any(visible):
                 distance = np.min(np.linalg.norm(delta[visible], axis=1))
                 fear = 0.15 + np.exp(-distance/10)
-            reward = 0.3*np.exp(-d_prey/10) - np.exp(-d_predator/10) - fear
+            reward = 0.8*np.exp(-d_prey/10) - np.exp(-d_predator/10) - fear
             wall = min(*a.pos, *(100-a.pos))
             reward -= .5*np.exp(-wall/4)
             reward -= .6*np.exp(-max(0,self.clearance(a.pos))/2)
