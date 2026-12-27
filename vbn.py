@@ -64,13 +64,22 @@ class VBN:
         for a in self.agents:
             d_prey = np.min(np.linalg.norm(self.prey-a.pos, axis=1))
             d_predator = np.min(np.linalg.norm(self.predators-a.pos, axis=1))
-            reward = 0.3*np.exp(-d_prey/10) - np.exp(-d_predator/10)
+            c, sn = np.cos(a.heading), np.sin(a.heading)
+            delta = self.predators - a.pos
+            forward = delta[:,0]*c + delta[:,1]*sn
+            side = -delta[:,0]*sn + delta[:,1]*c
+            visible = (forward >= 0) & (forward < 24) & (side >= -12) & (side < 12)
+            fear = 0.0
+            if np.any(visible):
+                distance = np.min(np.linalg.norm(delta[visible], axis=1))
+                fear = 0.15 + np.exp(-distance/10)
+            reward = 0.3*np.exp(-d_prey/10) - np.exp(-d_predator/10) - fear
             a.brain.reward(float(reward))
         dead = set()
         for i,p in enumerate(self.predators):
             d = positions-p
             j = int(np.argmin(np.linalg.norm(d,axis=1)))
-            self.predators[i] = np.clip(p+.4*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
+            self.predators[i] = np.clip(p+.2*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
             if np.linalg.norm(self.predators[i]-positions[j]) < 1:
                 dead.add(j)
         self.agents = [a for i,a in enumerate(self.agents) if i not in dead and a.hunger < 100]
