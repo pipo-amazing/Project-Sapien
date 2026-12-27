@@ -32,7 +32,7 @@ def main():
     thai_font = configure_fonts()
     @lru_cache(maxsize=128)
     def shaped_text(meaning):
-        if sys.platform == 'darwin':
+        if sys.platform == 'darwin' and __import__('importlib.util',fromlist=['find_spec']).find_spec('AppKit') is not None:
             from AppKit import NSAttributedString, NSFont, NSFontAttributeName, NSColor, NSForegroundColorAttributeName, NSImage, NSBitmapImageRep, NSPNGFileType
             from Foundation import NSMakeRect, NSMakeSize
             attrs = {NSFontAttributeName: NSFont.fontWithName_size_('Thonburi',24) or NSFont.systemFontOfSize_(24), NSForegroundColorAttributeName:NSColor.blackColor()}
