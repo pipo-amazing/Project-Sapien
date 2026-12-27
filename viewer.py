@@ -80,6 +80,10 @@ def main():
             dx,dy = 2*np.cos(b.heading),2*np.sin(b.heading)
             if mode[0]:
                 a.plot([x,x+dx],[y,y+dy],[0,0],color="navy")
+                if b.sound[1]>.1:
+                    angles = np.linspace(0,2*np.pi,65)
+                    radius = 2+b.sound[1]*5
+                    a.plot(x+radius*np.cos(angles),y+radius*np.sin(angles),np.zeros_like(angles),color="purple",alpha=.4)
             else:
                 a.plot([x,x+dx],[y,y+dy],color="navy")
                 if b.sound[1]>.1:
@@ -93,8 +97,27 @@ def main():
                 positions = np.column_stack((px,py))
             pixels = a.transData.transform(positions)
             distances = np.linalg.norm(pixels-np.asarray(cursor[0]), axis=1)
-            j = int(np.argmin(distances))
-            if distances[j] < 20:
+            # Hit-test the same sound radius drawn around each agent.
+            inside = []
+            for k, b in enumerate(world.agents):
+                if b.sound[1] <= .1:
+                    continue
+                radius = 2+b.sound[1]*5
+                if not mode[0]:
+                    point = a.transData.inverted().transform(cursor[0])
+                    d = np.linalg.norm(point-b.pos)
+                    if d <= radius:
+                        inside.append((d/radius,k))
+                else:
+                    angles = np.linspace(0,2*np.pi,65)
+                    x,y = b.pos
+                    px,py,_ = proj3d.proj_transform(x+radius*np.cos(angles),y+radius*np.sin(angles),np.zeros_like(angles),a.get_proj())
+                    from matplotlib.path import Path
+                    polygon = a.transData.transform(np.column_stack((px,py)))
+                    if Path(polygon).contains_point(cursor[0]):
+                        inside.append((distances[k],k))
+            if inside:
+                j = min(inside)[1]
                 b = world.agents[j]
                 tone[0] = b.sound
                 a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}')
