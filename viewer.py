@@ -154,7 +154,7 @@ def main():
                 a.set_xlabel(f'Listening: Habilis {j} | {150+1850*b.sound[0]:.0f} Hz | amplitude {b.sound[1]:.2f}\n{linguist.translate(b)}')
         a.legend(loc="upper right")
         fig.suptitle("2: top view | 3: perspective | Space: pause/resume")
-    animation = FuncAnimation(fig,draw,interval=50,cache_frame_data=False)
+    animation = FuncAnimation(fig,draw,interval=100,cache_frame_data=False)
     try:
         plt.show()
     finally:
