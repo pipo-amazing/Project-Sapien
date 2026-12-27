@@ -90,7 +90,7 @@ class VBN:
             next_pos = p + .65*v/max(np.linalg.norm(v), 1e-9)
             self.prey[i] = self.free_position() if np.any(next_pos <= 0) or np.any(next_pos >= 100) else (p if self.blocked(p,next_pos) else next_pos)
             distances = np.linalg.norm(positions-self.prey[i], axis=1)
-            if distances.min() < 2.4:
+            if distances.min() < 1.8:
                 a = self.agents[int(distances.argmin())]
                 # Share food with every agent within five world units of the hunter.
                 for b in self.agents:
@@ -128,7 +128,7 @@ class VBN:
             target = np.clip(p+.2*d[j]/max(np.linalg.norm(d[j]),1e-9),0,100)
             if not self.blocked(p,target):
                 self.predators[i] = target
-            if np.linalg.norm(self.predators[i]-positions[j]) < 2:
+            if np.linalg.norm(self.predators[i]-positions[j]) < 1.5:
                 dead.add(j)
         self.agents = [a for i,a in enumerate(self.agents) if i not in dead and a.hunger < 100]
         # Proximity-based reproduction baseline; no forced groups.
@@ -142,9 +142,9 @@ class VBN:
                         break
                     self.births += 1
                     children.append(Agent((a.pos+b.pos)/2, a.brain.offspring(b.brain), generation=max(a.generation,b.generation)+1))
-                    a.cooldown = b.cooldown = 150
-                    a.hunger += 10
-                    b.hunger += 10
+                    a.cooldown = b.cooldown = 40
+                    a.hunger += 3
+                    b.hunger += 3
                     break
             if len(self.agents)+len(children)>=100:
                 break
