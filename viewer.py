@@ -2,6 +2,19 @@
 import argparse
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib import font_manager
+
+def configure_fonts():
+    for family in ('Thonburi', 'Sukhumvit Set', 'Noto Sans Thai', 'Tahoma', 'Leelawadee UI', 'Garuda', 'Loma'):
+        try:
+            path = font_manager.findfont(family, fallback_to_default=False)
+            from matplotlib.ft2font import FT2Font
+            if FT2Font(path).get_char_index(ord('ก')):
+                plt.rcParams['font.family'] = ['DejaVu Sans', family]
+                return
+        except (ValueError, OSError, RuntimeError):
+            continue
+    print('Thai font not found; install Noto Sans Thai and restart.')
 from matplotlib.animation import FuncAnimation
 from matplotlib.widgets import Slider, Button
 from vbn import VBN
@@ -10,6 +23,7 @@ from mpl_toolkits.mplot3d import proj3d
 import sounddevice as sd
 
 def main():
+    configure_fonts()
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--steps", type=int, default=1)
