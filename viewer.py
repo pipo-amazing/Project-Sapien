@@ -24,6 +24,7 @@ def main():
         listening[0] = not listening[0]
         listen.label.set_text('Listen ON' if listening[0] else 'Listen OFF')
     listen.on_clicked(toggle_listen)
+    speed = Slider(fig.add_axes([.25,.025,.50,.025]), 'Ticks/frame', 1, 20, valinit=min(20,max(1,args.steps)), valstep=1)
     talking = [False]
     freq = Slider(fig.add_axes([.2,.12,.55,.03]), 'Talk Hz', 150, 2000, valinit=500)
     amp = Slider(fig.add_axes([.2,.07,.55,.03]), 'Amplitude', 0, 1, valinit=.5)
@@ -89,7 +90,7 @@ def main():
     def draw(frame):
         nonlocal world
         if not paused[0]:
-            for _ in range(max(1,args.steps)):
+            for _ in range(int(speed.val)):
                 if world.finished:
                     generation[0] += 1
                     world = VBN(seed=args.seed+generation[0]-1)
