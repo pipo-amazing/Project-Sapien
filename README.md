@@ -96,106 +96,93 @@ Let $C_i(t)$ denote the charge of neuron $i$ at tick $t$, $S_i(t)$ its emitted N
 
 For each directed edge:
 
-$$
+```math
 NS_{i\to j}(t)=S_i(t)w_{ij}
-$$
-
+```
 The total incoming charge at neuron $j$ is
 
-$$
+```math
 I_j(t)=\sum_{i:(i,j)\in E}S_i(t)w_{ij}.
-$$
-
+```
 No factor of $1/|\operatorname{Out}(i)|$ is used.
 
 ### 3. Gate activation
 
 For gate $g$ of neuron $i$, let $T_g$ be its threshold and $k_g$ its chemical ID where applicable.
 
-$$
+```math
 a_g(t)=
 \begin{cases}
 1 & \text{No Gate},\\
 \mathbf{1}[C_i(t)>T_g] & \text{Over Gate},\\
 \mathbf{1}[K_{i,k_g}(t)>T_g] & \text{Chemical Gate}.
 \end{cases}
-$$
-
+```
 Here $\mathbf{1}[\cdot]$ is the indicator function. The number of open gates is
 
-$$
+```math
 G_i(t)=\sum_{g\in\mathcal G_i}a_g(t).
-$$
-
+```
 Gate identity matters as well as gate count. A candidate additive representation, not a finalized transfer law, is
 
-$$
+```math
 L_i(t)=\sum_{g\in\mathcal G_i}a_g(t)\ell_g(C_i(t),K_i(t)),
-$$
-
-$$
+```
+```math
 S_i(t)=\sum_{g\in\mathcal G_i}a_g(t)s_g(C_i(t),K_i(t)).
-$$
-
+```
 The functions $\ell_g$ and $s_g$ represent gate-specific loss and signal contributions. Their definitions remain open.
 
 ### 4. Charge dynamics
 
 Using synchronous buffers and optional external input $X_i(t)$:
 
-$$
+```math
 C_i(t+1)=C_i(t)-L_i(t)+I_i(t)+X_i(t).
-$$
-
+```
 No automatic regeneration term is required. Charge limits and loss saturation must be specified before implementation.
 
 ### 5. Worked example: three inputs and three outputs
 
 Suppose the initial charge is $20$, incoming signals are $(10,20,30)$ and incoming weights are $(0.5,0.8,0.3)$.
 
-$$
+```math
 I=10(0.5)+20(0.8)+30(0.3)=30.
-$$
-
+```
 After accumulation, the charge is $50$. Suppose the evaluated gates produce a loss of $30$ and NS of $30$ (illustrative values only). The remaining charge is $20$.
 
 For outgoing weights $(0.2,0.5,1.2)$:
 
-$$
+```math
 (NS_1,NS_2,NS_3)=30(0.2,0.5,1.2)=(6,15,36).
-$$
-
+```
 The destinations receive a combined charge of $57$. This is permitted because simulated charge is not a conserved physical quantity. In the synchronous implementation, the accumulated incoming charge is available for gate evaluation on the following tick.
 
 ### 6. Reward-driven adaptation
 
 For a parameter $P$, define
 
-$$
+```math
 \Delta P_t=P_t-P_{t-1},
 \qquad
 \Delta R_t=R_t-R_{t-1}.
-$$
-
+```
 The intended directional rule is
 
-$$
+```math
 \operatorname{sgn}(\Delta P_{t+1}^{\mathrm{directed}})
 =\operatorname{sgn}(\Delta P_t\Delta R_t)
-$$
-
+```
 when both differences are nonzero.
 
 A candidate update discussed for BNS is
 
-$$
+```math
 \Delta P_{t+1}=\eta\Delta P_t\Delta R_t+\epsilon_t(1-Q_t),
-$$
-
-$$
+```
+```math
 P_{t+1}=P_t+\Delta P_{t+1}.
-$$
-
+```
 Here $\eta$ is a learning coefficient, $\epsilon_t$ is a small signed random perturbation, and $Q_t\in[0,1]$ is normalized reward quality. The mapping from raw reward to $Q_t$ is not finalized.
 
 The directed term continues successful changes and reverses unsuccessful ones. The magnitude depends on the reward difference. The random term vanishes at $Q_t=1$ and grows as reward quality falls.
@@ -206,16 +193,14 @@ This is a candidate rule, not a validated biological learning law. A zero previo
 
 The exploration amplitude in the candidate rule is proportional to
 
-$$
+```math
 A(Q)=1-Q.
-$$
-
+```
 Thus
 
-$$
+```math
 A(1)=0,\qquad A(0)=1.
-$$
-
+```
 The architecture permits stability at sufficient reward rather than requiring persistent exploration or a global optimum.
 
 ## Part III — Model directory
