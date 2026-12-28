@@ -1,75 +1,237 @@
 # Project Sapien
 
-## Biological Neuron Simulation (BNS)
-
-Project Sapien explores an artificial neural architecture inspired by biological neurons, with continuous learning through experience rather than conventional backpropagation.
+## BNS — Biological Neuron Simulation
 
 > Good enough, not the best.
 
-BNS aims to adapt to its environment until its behavior is sufficiently effective, rather than continually seeking a global optimum.
+Project Sapien investigates a biologically inspired neural architecture that learns continuously through experience. BNS models individual neurons, their gates, chemical signals, weighted connections and local adaptation instead of prescribing a fixed layered network or using conventional gradient backpropagation.
 
-## Neuron Signal (NS)
+The objective is sufficient adaptation, not perpetual global optimization. Natural selection has no literal objective function; this phrase describes our engineering philosophy.
 
-Each neuron maintains an accumulated Charge. Incoming signals contribute charge according to their connection weights. When gates permit transmission, a neuron loses charge and broadcasts the same NS to every outgoing connection.
+## Part I — Programming and architecture
 
-```
-received_charge = NS * weight
-```
+### 1. Terminology
 
-The signal is not divided by the number of outgoing connections. Charge is a simulated quantity, not a conserved physical electric charge.
-
-## Gate system
-
-| Gate | Behavior |
+| Term | Meaning |
 | --- | --- |
-| No Gate | Always open; permits continuous flow. |
-| Over Gate | Opens when neuron charge exceeds its threshold. |
-| Chemical Gate | Opens when the concentration of its matching Chemical ID exceeds its threshold. |
+| BNS | Biological Neuron Simulation |
+| NS | Neuron Signal: the charge-valued signal emitted by a neuron |
+| Charge | Accumulated internal signal state |
+| Weight | Amplification or attenuation of a connection |
+| No Gate (NG) | Always-open gate |
+| Over Gate (OG) | Gate activated above a charge threshold |
+| Chemical Gate (CG) | Gate activated above a concentration threshold for a matching Chemical ID |
+| Tick | One synchronous simulation update |
+| Reward Difference | Change in reward after a parameter modification |
+| Reward Level | Current reward quality, controlling exploration |
 
-The open gates determine charge loss and outgoing NS. Their exact transfer functions remain to be specified. Firing frequency emerges from neuron dynamics rather than being prescribed by an activation function.
+### 2. Neuron structure
 
-## Simulation tick
+A neuron has internal charge, incoming and outgoing connections, and any number of gates of the three supported types. Connections need not form layers; recurrent connections are permitted and may support persistent internal state.
 
-1. Accumulate weighted incoming NS.
-2. Evaluate gates using charge and chemical concentrations.
-3. Calculate charge loss and outgoing NS according to the open gates.
-4. Broadcast NS through weighted outgoing connections.
-5. Commit the next state after all neurons have been evaluated.
+An outgoing NS is broadcast unchanged to every outgoing connection. Each connection multiplies it by its own weight before adding it to the destination charge. There is no division by fan-out, and no automatic charge regeneration is required. Initial charge or external input is necessary to activate an otherwise zero-state network.
 
-Current and next state buffers allow synchronous updates without depending on neuron evaluation order.
+Charge is an abstract simulation variable, not conserved physical electric charge. Amplification by weights can therefore increase total network charge.
 
-## Adaptive learning
+### 3. Gate system
 
-BNS proposes local parameter changes and evaluates their consequences through reward feedback.
+- **No Gate:** always open; permits flow on every tick.
+- **Over Gate:** opens when internal charge strictly exceeds its configured threshold.
+- **Chemical Gate:** receives chemical information identified by Chemical ID (for example, ID 123). It opens when the concentration of its matching chemical exceeds its configured threshold.
 
-```
-reward_difference = reward_new - reward_old
-```
+Every gate must be evaluated according to its own type and properties. The open gates collectively determine charge loss and NS output. Loss and emitted NS need not be identical. Exact transfer functions, concentration propagation and charge bounds are not yet specified.
 
-When a change improves reward, subsequent changes tend to continue in the same direction. When reward worsens, the direction reverses. Small random perturbations help avoid repetitive behavior. Higher reward reduces the influence of randomness; sufficiently good reward may eliminate it. When reward falls, exploration can resume.
+Firing frequency emerges from charge and gate dynamics rather than being prescribed by an activation function.
 
-Reward difference determines the direction of adaptation, while reward level regulates randomness. The exact update rule, reward timing, and parameter bounds remain research questions.
+### 4. Synchronous execution
 
-The proposed learning mechanism does not require gradient calculation or backpropagation. It is biologically inspired, not a claim of exact biological fidelity.
+Use two state buffers: Current Brain and Future Brain. All neurons read the current state, compute their gate response and write the next state. Accumulate incoming signals into the future buffer and swap buffers only after all neurons have been evaluated. Parallel implementations must reduce or synchronize concurrent writes to the same destination.
 
-## Environmental adaptation
+Illustrative C++-style pseudocode (not a complete implementation):
 
-Increasing environmental demands can make previously sufficient behavior inadequate, encouraging further adaptation. Learning and operation are intended to occur together.
+~~~cpp
+next.clear();
 
-## Models
+for (auto& n : current) {
+    auto gates = evaluateGates(n.charge, n.chemicals, n.gates);
+    auto [loss, NS] = evaluateTransfer(n, gates);
 
-The Model directory reserves space for future experimental models:
+    next[n.id].charge += n.charge - loss;
 
-- habilis
-- erectus
-- antecessor
-- heidelbergensis
-- neanderthalensis
-- floresiensis
-- sapiens
+    for (auto& edge : n.outputs)
+        next[edge.target].charge += NS * edge.weight;
+}
 
-These names do not yet imply implemented capabilities or a fixed evolutionary hierarchy.
+swap(current, next);
+~~~
+
+The signal path requires multiplication and addition per connection, without division by fan-out. Gate evaluation also uses comparisons. Other operations may be needed by future transfer functions.
+
+### 5. Adaptive training
+
+Training and inference are intended to occur together. A neuron or connection undergoes a small parameter modification. The system retains its previous value, modification direction and reward baseline, then evaluates the reward after the change.
+
+| Last change | Reward improves | Reward worsens |
+| --- | --- | --- |
+| Increase | Continue increasing | Reverse toward decreasing |
+| Decrease | Continue decreasing | Reverse toward increasing |
+
+The reward difference controls the direction and strength of adaptation. A small random component prevents repetitive trajectories. The absolute reward level controls the influence of randomness: good reward suppresses exploration, and sufficiently good reward may eliminate it. If reward later falls, exploration can resume.
+
+A proposed local update is shown in Part II. It does not require gradients or backpropagation. Weight, gate thresholds and other neuron properties are potential trainable parameters; the exact parameter selection, reward attribution window and update bounds remain open.
+
+Temporal credit assignment is important: recent modifications should be more relevant to feedback than unrelated older modifications. An eligibility trace is a possible extension, not an established implementation.
+
+### 6. Environmental adaptation
+
+BNS does not need to optimize indefinitely. When existing behavior is good enough, it may stabilize. Increasing environmental demands can make that behavior insufficient and restore exploration. Examples include resource scarcity, changing conditions and tasks requiring cooperation. Difficulty must remain learnable; excessive pressure does not guarantee improvement.
+
+## Part II — Mathematical specification
+
+### 1. Notation
+
+Let $C_i(t)$ denote the charge of neuron $i$ at tick $t$, $S_i(t)$ its emitted NS, $w_{ij}$ the weight of the connection from $i$ to $j$, and $K_{i,k}(t)$ the concentration of chemical ID $k$ at neuron $i$.
+
+### 2. Weighted signal transmission
+
+For each directed edge:
+
+$$
+NS_{i\to j}(t)=S_i(t)w_{ij}
+$$
+
+The total incoming charge at neuron $j$ is
+
+$$
+I_j(t)=\sum_{i:(i,j)\in E}S_i(t)w_{ij}.
+$$
+
+No factor of $1/|\operatorname{Out}(i)|$ is used.
+
+### 3. Gate activation
+
+For gate $g$ of neuron $i$, let $T_g$ be its threshold and $k_g$ its chemical ID where applicable.
+
+$$
+a_g(t)=
+\begin{cases}
+1 & \text{No Gate},\\
+\mathbf{1}[C_i(t)>T_g] & \text{Over Gate},\\
+\mathbf{1}[K_{i,k_g}(t)>T_g] & \text{Chemical Gate}.
+\end{cases}
+$$
+
+Here $\mathbf{1}[\cdot]$ is the indicator function. The number of open gates is
+
+$$
+G_i(t)=\sum_{g\in\mathcal G_i}a_g(t).
+$$
+
+Gate identity matters as well as gate count. A candidate additive representation, not a finalized transfer law, is
+
+$$
+L_i(t)=\sum_{g\in\mathcal G_i}a_g(t)\ell_g(C_i(t),K_i(t)),
+$$
+
+$$
+S_i(t)=\sum_{g\in\mathcal G_i}a_g(t)s_g(C_i(t),K_i(t)).
+$$
+
+The functions $\ell_g$ and $s_g$ represent gate-specific loss and signal contributions. Their definitions remain open.
+
+### 4. Charge dynamics
+
+Using synchronous buffers and optional external input $X_i(t)$:
+
+$$
+C_i(t+1)=C_i(t)-L_i(t)+I_i(t)+X_i(t).
+$$
+
+No automatic regeneration term is required. Charge limits and loss saturation must be specified before implementation.
+
+### 5. Worked example: three inputs and three outputs
+
+Suppose the initial charge is $20$, incoming signals are $(10,20,30)$ and incoming weights are $(0.5,0.8,0.3)$.
+
+$$
+I=10(0.5)+20(0.8)+30(0.3)=30.
+$$
+
+After accumulation, the charge is $50$. Suppose the evaluated gates produce a loss of $30$ and NS of $30$ (illustrative values only). The remaining charge is $20$.
+
+For outgoing weights $(0.2,0.5,1.2)$:
+
+$$
+(NS_1,NS_2,NS_3)=30(0.2,0.5,1.2)=(6,15,36).
+$$
+
+The destinations receive a combined charge of $57$. This is permitted because simulated charge is not a conserved physical quantity. In the synchronous implementation, the accumulated incoming charge is available for gate evaluation on the following tick.
+
+### 6. Reward-driven adaptation
+
+For a parameter $P$, define
+
+$$
+\Delta P_t=P_t-P_{t-1},
+\qquad
+\Delta R_t=R_t-R_{t-1}.
+$$
+
+The intended directional rule is
+
+$$
+\operatorname{sgn}(\Delta P_{t+1}^{\mathrm{directed}})
+=\operatorname{sgn}(\Delta P_t\Delta R_t)
+$$
+
+when both differences are nonzero.
+
+A candidate update discussed for BNS is
+
+$$
+\Delta P_{t+1}=\eta\Delta P_t\Delta R_t+\epsilon_t(1-Q_t),
+$$
+
+$$
+P_{t+1}=P_t+\Delta P_{t+1}.
+$$
+
+Here $\eta$ is a learning coefficient, $\epsilon_t$ is a small signed random perturbation, and $Q_t\in[0,1]$ is normalized reward quality. The mapping from raw reward to $Q_t$ is not finalized.
+
+The directed term continues successful changes and reverses unsuccessful ones. The magnitude depends on the reward difference. The random term vanishes at $Q_t=1$ and grows as reward quality falls.
+
+This is a candidate rule, not a validated biological learning law. A zero previous modification combined with zero exploration can halt adaptation; this is acceptable at sufficient reward, but restart behavior, parameter bounds, delayed reward and stability must be tested.
+
+### 7. Sufficient adaptation
+
+The exploration amplitude in the candidate rule is proportional to
+
+$$
+A(Q)=1-Q.
+$$
+
+Thus
+
+$$
+A(1)=0,\qquad A(0)=1.
+$$
+
+The architecture permits stability at sufficient reward rather than requiring persistent exploration or a global optimum.
+
+## Part III — Model directory
+
+| Model | Directory |
+| --- | --- |
+| habilis | [Model/habilis](Model/habilis/) |
+| erectus | [Model/erectus](Model/erectus/) |
+| antecessor | [Model/antecessor](Model/antecessor/) |
+| heidelbergensis | [Model/heidelbergensis](Model/heidelbergensis/) |
+| neanderthalensis | [Model/neanderthalensis](Model/neanderthalensis/) |
+| floresiensis | [Model/floresiensis](Model/floresiensis/) |
+| sapiens | [Model/sapiens](Model/sapiens/) |
+
+These are reserved experimental model names, not claims of implemented capabilities or a fixed evolutionary hierarchy.
 
 ## Research status
 
-BNS is a conceptual architecture. Its gate equations, learning stability, computational performance, and differences from existing spiking neural networks and reward-modulated learning methods require implementation and experimental validation.
+BNS is a conceptual architecture inspired by biological neurons, not a faithful reconstruction of ion-channel physiology or a demonstrated conscious system. The exact gate transfer functions, chemical dynamics, reward attribution, parameter bounds and numerical stability remain to be established. Experimental comparisons with spiking neural networks, reward-modulated plasticity and perturbation-based learning are necessary before claiming novelty or performance advantages.
