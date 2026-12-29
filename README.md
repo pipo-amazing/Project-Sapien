@@ -225,15 +225,13 @@ The architecture permits stability at sufficient reward rather than requiring pe
 
 | Model | Directory |
 | --- | --- |
-| habilis | [Model/1-habilis](Model/1-habilis/) |
-| erectus | [Model/2-erectus](Model/2-erectus/) |
-| antecessor | [Model/3-antecessor](Model/3-antecessor/) |
-| heidelbergensis | [Model/4-heidelbergensis](Model/4-heidelbergensis/) |
-| floresiensis | [Model/5-floresiensis](Model/5-floresiensis/) |
-| neanderthalensis | [Model/6-neanderthalensis](Model/6-neanderthalensis/) |
-| sapiens | [Model/7-sapiens](Model/7-sapiens/) |
-
-The numbering follows approximate earliest fossil evidence (including the [early *H. floresiensis* lineage at Mata Menge, ~700,000 years ago](https://doi.org/10.1038/s41467-024-50649-7)). Species overlap in time, and this is not a direct evolutionary ancestry sequence.
+| habilis | [Model/habilis](Model/habilis/) |
+| erectus | [Model/erectus](Model/erectus/) |
+| antecessor | [Model/antecessor](Model/antecessor/) |
+| heidelbergensis | [Model/heidelbergensis](Model/heidelbergensis/) |
+| neanderthalensis | [Model/neanderthalensis](Model/neanderthalensis/) |
+| floresiensis | [Model/floresiensis](Model/floresiensis/) |
+| sapiens | [Model/sapiens](Model/sapiens/) |
 
 These are reserved experimental model names, not claims of implemented capabilities or a fixed evolutionary hierarchy.
 
